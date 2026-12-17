@@ -210,6 +210,37 @@ async function showBayar() {
 
 // ------------------------------------------------------------------ KERANGKA
 const link = (p) => `<a href="#/${p.id}" data-page="${p.id}"><i class="nav-ic">${icon(p.icon)}</i><span>${p.label}</span><em class="nav-go">${icon('chev')}</em></a>`;
+// v1.60.3: menu samping desktop bisa diciutkan jadi ikon saja (nama muncul saat kursor di atas ikon)
+const ciut = () => { try { return localStorage.getItem('ld_side_kecil') === '1'; } catch { return false; } };
+const tombolCiut = () => `<button type="button" class="side-ciut" id="sideCiut" title="Ciutkan / lebarkan menu" aria-label="Ciutkan atau lebarkan menu">${icon('chev')}</button>`;
+function pasangCiut() {
+  const shell = $('.shell'), btn = $('#sideCiut');
+  if (!shell || !btn) return;
+  btn.onclick = () => {
+    const k = !shell.classList.contains('kecil');
+    shell.classList.toggle('kecil', k);
+    try { localStorage.setItem('ld_side_kecil', k ? '1' : '0'); } catch { /* abaikan */ }
+    tip.hidden = true;
+  };
+  // nama tiap item untuk tooltip
+  $$('.side-nav a').forEach((a) => { a.dataset.tip = a.querySelector('span')?.textContent.trim() || ''; });
+  const biz = $('.side .biz'); if (biz) biz.dataset.tip = state.tenant?.nama || 'Bisnis';
+  const me = $('.side .me'); if (me) me.dataset.tip = state.nama || 'Akun saya';
+  $$('.side-foot .btn').forEach((b) => { b.dataset.tip = b.textContent.trim(); });
+  let tip = document.getElementById('sideTip');
+  if (!tip) { tip = document.createElement('div'); tip.id = 'sideTip'; tip.className = 'side-tip'; tip.hidden = true; document.body.appendChild(tip); }
+  const side = $('#side');
+  side.addEventListener('mouseover', (e) => {
+    const t = e.target.closest('[data-tip]');
+    if (!t || !shell.classList.contains('kecil') || innerWidth <= 900 || !t.dataset.tip) { tip.hidden = true; return; }
+    const r = t.getBoundingClientRect();
+    tip.textContent = t.dataset.tip; tip.hidden = false;
+    tip.style.top = `${Math.round(r.top + r.height / 2)}px`; tip.style.left = `${Math.round(side.getBoundingClientRect().right + 10)}px`;
+  });
+  side.addEventListener('mouseleave', () => { tip.hidden = true; });
+  side.addEventListener('click', () => { tip.hidden = true; });
+}
+
 function navHtml(pages) {
   const lepas = pages.filter((p) => !p.grup).map(link).join('');
   const sa = state.superadmin ? `<a href="#/sa/ringkasan" class="nav-sa"><i class="nav-ic">${icon('shield')}</i><span>Panel Super Admin</span><em class="nav-go">${icon('out2')}</em></a>` : '';
@@ -237,10 +268,10 @@ function renderShell() {
   const initial = (state.nama || state.user?.email || '?').trim()[0].toUpperCase();
   const roleLbl = { owner: 'Owner', admin: 'Admin', cs: 'CS' }[state.role] || state.role;
   warnaTema(false);
-  root.innerHTML = `<div class="shell">
+  root.innerHTML = `<div class="shell ${ciut() ? 'kecil' : ''}">
     <aside class="side" id="side">
       <div class="side-brand">
-        <div class="brand-frame">${logo(LOGO_LIGHT, 'brand-logo')}<span class="brand-app">Leads</span></div>
+        <div class="brand-frame">${logo(LOGO_LIGHT, 'brand-logo')}<span class="brand-app">Leads</span>${tombolCiut()}</div>
         <div class="biz">
           <span class="biz-ic">${icon('store')}</span>
           ${state.tenants.length > 1
@@ -306,6 +337,7 @@ function renderShell() {
   $('#menuBtn').onclick = () => toggle(true);
   scrim.onclick = () => toggle(false);
   $$('.side-nav a').forEach((a) => a.addEventListener('click', () => toggle(false)));
+  pasangCiut();
   pasangInstall($('#side'));
   $$('.nav-head').forEach((b) => (b.onclick = () => {
     const g = b.parentElement, buka = !g.classList.contains('buka');
@@ -580,10 +612,10 @@ const SA_MENU = [
 function renderSA() {
   const initial = (state.user?.email || '?').trim()[0].toUpperCase();
   warnaTema(true);
-  root.innerHTML = `<div class="shell sa">
+  root.innerHTML = `<div class="shell sa ${ciut() ? 'kecil' : ''}">
     <aside class="side" id="side">
       <div class="side-brand">
-        <div class="brand-frame">${logo(LOGO_LIGHT, 'brand-logo')}<span class="brand-app sa">Super Admin</span></div>
+        <div class="brand-frame">${logo(LOGO_LIGHT, 'brand-logo')}<span class="brand-app sa">Super Admin</span>${tombolCiut()}</div>
       </div>
       <nav class="side-nav">${SA_MENU.map((m) => `<a href="#/sa/${m.id}" data-page="${m.id}"><i class="nav-ic">${icon(m.icon)}</i><span>${m.label}</span><em class="nav-go">${icon('chev')}</em></a>`).join('')}</nav>
       <div class="side-foot">
@@ -609,6 +641,7 @@ function renderSA() {
   $('#menuBtn').onclick = () => toggle(true);
   scrim.onclick = () => toggle(false);
   $$('.side-nav a').forEach((a) => a.addEventListener('click', () => toggle(false)));
+  pasangCiut();
   $('#logout').onclick = async () => { await api.signOut(); location.hash = ''; boot(); };
   $('#botLain').onclick = () => lainnyaSA();
   pasangLonceng($('#bellBox'), 'sa');

@@ -1617,3 +1617,39 @@ input, select, textarea, button { font-family: inherit; }
 /* v1.60.1 · batas tahap event Lead */
 .lead-tahap { display: grid; gap: 6px; font-size: 13.5px; font-weight: 600; max-width: 420px; }
 .lead-tahap select { width: 100%; }
+
+/* v1.60.3 · menu samping bisa diciutkan (desktop) */
+.side-ciut { display: none; }
+.side-tip { position: fixed; z-index: 200; transform: translateY(-50%); pointer-events: none; white-space: nowrap;
+  padding: 7px 12px; border-radius: 9px; background: #0B2E29; color: #fff; font-size: 13px; font-weight: 700;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .25); }
+.side-tip::before { content: ""; position: absolute; left: -5px; top: 50%; width: 10px; height: 10px; background: inherit; transform: translateY(-50%) rotate(45deg); border-radius: 2px; }
+.side-tip[hidden] { display: none; }
+@media (min-width: 901px) {
+  .side-ciut { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 9px; cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, .18); background: rgba(255, 255, 255, .08); color: #fff; transition: background .15s; }
+  .side-ciut:hover { background: rgba(255, 255, 255, .18); }
+  .side-ciut .ic { width: 15px; height: 15px; transform: rotate(180deg); transition: transform .2s; }
+  .brand-frame .brand-app { margin-left: auto; }
+  .shell { transition: grid-template-columns .2s ease; }
+  .shell.kecil { grid-template-columns: 84px 1fr; }
+  .shell.kecil .side-ciut .ic { transform: none; }
+  .shell.kecil .side-brand { padding: 16px 12px 6px; }
+  .shell.kecil .brand-frame { justify-content: center; padding: 10px 0; }
+  .shell.kecil .brand-logo, .shell.kecil .brand-app { display: none; }
+  .shell.kecil .biz { justify-content: center; padding: 8px 0; }
+  .shell.kecil .biz > :not(.biz-ic) { display: none; }
+  .shell.kecil .side-nav { padding: 2px 12px 10px; }
+  .shell.kecil .side-nav a { justify-content: center; padding: 6px 0; }
+  .shell.kecil .side-nav a > span, .shell.kecil .side-nav a .nav-go { display: none; }
+  .shell.kecil .side-nav a:hover { transform: none; }
+  .shell.kecil .side-nav a.active::before { left: -12px; }
+  .shell.kecil .nav-lbl { height: 1px; margin: 8px 6px; padding: 0; font-size: 0; background: rgba(255, 255, 255, .14); }
+  .shell.kecil .side-nav > .nav-lbl:first-child { display: none; }
+  .shell.kecil .side-foot { margin: 0 10px 12px; padding: 10px 0; justify-items: center; }
+  .shell.kecil .me { justify-content: center; }
+  .shell.kecil .me > div, .shell.kecil .paket, .shell.kecil .side-install { display: none; }
+  .shell.kecil .side-aksi { display: grid; justify-items: center; }
+  .shell.kecil .side-foot .btn { font-size: 0; gap: 0; padding: 8px; width: 40px; height: 36px; justify-content: center; }
+  .shell.kecil .side-foot .btn .ic { margin: 0; }
+}
