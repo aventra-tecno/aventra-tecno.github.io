@@ -1,7 +1,7 @@
 /* Aventra Agenda · inti aplikasi: koneksi Supabase, login, organisasi, simpan data, menu */
 var CFG = null, SB = null, SESSION = null, ORGS = [], ORG = null, ME = null, USER = null;
 var D = null, TAB = 'pengingat', F = { div: 'Semua', goal: 'Semua', p26div: 'Semua' };
-var APP_VERSION = '1.0.0';
+var APP_VERSION = '1.0.1';
 var TABLE_KEYS = ['program', 'goals', 'kpi', 'p26', 'renstra', 'renja', 'kpiDiv', 'steps', 'effJob', 'effBlock', 'effAns'];
 
 var ICON = {
@@ -32,7 +32,7 @@ var SUB = {
 var STATUS = [['Belum mulai', 's-wait'], ['Berjalan', 's-run'], ['Selesai', 's-ok'], ['Tertunda', 's-bad']];
 var SCLS = { 'Belum mulai': 's-wait', 'Berjalan': 's-run', 'Selesai': 's-ok', 'Tertunda': 's-bad' };
 var LANJUT = [['Lanjut', 's-ok'], ['Lanjut dengan revisi', 's-run'], ['Tidak', 's-bad']];
-var GOALS = ['Legalitas PT', 'Profit +5%', 'Libur CS', 'Kenaikan gaji', 'Efisiensi kerja', 'KPI divisi ≥80%'];
+var GOALS = ['Identitas Branding', 'Profit +5%', 'Libur CS', 'Kenaikan gaji', 'Efisiensi kerja', 'KPI divisi ≥80%'];
 var NONE = 'Tidak mendukung goals';
 var BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 // pemilik baris per tabel (sama dengan aturan di database), untuk peringatan cepat sebelum menyimpan

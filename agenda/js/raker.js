@@ -581,7 +581,7 @@ function vEfisiensi(app) {
 }
 function goalKey(full) {
   var f = String(full).toLowerCase();
-  if (f.indexOf('legal') >= 0) return 'Legalitas PT'; if (f.indexOf('profit') >= 0) return 'Profit +5%';
+  if (f.indexOf('brand') >= 0) return 'Identitas Branding'; if (f.indexOf('legal') >= 0) return 'Legalitas PT'; if (f.indexOf('profit') >= 0) return 'Profit +5%';
   if (f.indexOf('libur') >= 0) return 'Libur CS'; if (f.indexOf('gaji') >= 0) return 'Kenaikan gaji'; if (f.indexOf('efisien') >= 0) return 'Efisiensi kerja'; if (f.indexOf('kpi') >= 0) return 'KPI divisi ≥80%'; return '';
 }
 
