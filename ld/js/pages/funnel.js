@@ -217,7 +217,7 @@ export async function render(el, ctx) {
           <div class="fn-lbl"><b>${s.k}</b><small class="muted">${s.src}</small></div>
           <b class="fn-n">${num(s.n)}</b>
           <div class="fn-bar"><i style="width:${w}%"></i></div>
-          <div class="fn-m">${s.l ? `<span class="badge ${rOk === null ? '' : rOk ? 'ok' : 'bad'}">${s.l} ${p1(s.r)} <small>/ ${p1(s.t)}</small></span>` : ''}${s.cl ? `<span class="badge ${cOk === null ? '' : cOk ? 'ok' : 'bad'}">${s.cl} ${rpx(s.cost)} <small>/ ${rp(s.max)}</small></span>` : ''}</div>
+          <div class="fn-m">${s.l ? `<span class="badge ${rOk === null ? '' : rOk ? 'ok' : 'bad'}">${s.l} ${p1(s.r)}${s.t == null ? '' : ` <small>/ ${p1(s.t)}</small>`}</span>` : ''}${s.cl ? `<span class="badge ${cOk === null ? '' : cOk ? 'ok' : 'bad'}">${s.cl} ${rpx(s.cost)}${s.max == null ? '' : ` <small>/ ${rp(s.max)}</small>`}</span>` : ''}</div>
         </div>`;
       }).join('')}</div>
       ${!filtered && ctwaCamp.size ? `<div class="note warn" style="margin-bottom:8px"><div>${ctwaCamp.size} campaign CTWA tidak dimasukkan ke funnel website ini. Pilih campaign CTWA di filter untuk melihat funnelnya sendiri.</div></div>` : ''}
@@ -335,13 +335,14 @@ export function aktual(insAll, clicks, leads, T, sel = { c: '', a: '', d: '' }) 
   const ids = new Set(adClicks.map((c) => c.id));
   const adLeads = leads.filter((l) => ids.has(l.click_id));
   const paid = adLeads.filter((l) => l.paid_at);
+  const metaLeads = adLeads.filter((l) => l.lead_sent_at); // event Lead yang sudah terkirim ke Meta
   // chat dari iklan CTWA yang dicatat CS di Aventra
   const insIds = new Set(insSel.map((r) => r.ad_id));
   const ctwaLeads = leads.filter((l) => l.sumber === 'ctwa' && l.ad_id && adIds.has(l.ad_id));
   const ctwaPaid = ctwaLeads.filter((l) => l.paid_at);
   const S = (k) => ins.reduce((s, r) => s + Number(r[k] || 0), 0);
   const A = { S: S('spend'), I: S('impressions'), K: S('link_clicks'), L: S('lpv'), V: S('view_content'), MC: S('contact'),
-    MS: S('msg_started'), MP: S('purchase'), W: adClicks.length, WR: adClicksAll.length, C: adLeads.length, P: paid.length, O: paid.reduce((s, l) => s + (l.nilai || 0), 0),
+    MS: S('msg_started'), MP: S('purchase'), W: adClicks.length, WR: adClicksAll.length, C: adLeads.length, LM: metaLeads.length, P: paid.length, O: paid.reduce((s, l) => s + (l.nilai || 0), 0),
     CC: ctwaLeads.length, CP: ctwaPaid.length, CO: ctwaPaid.reduce((s, l) => s + (l.nilai || 0), 0) };
   const isCtwa = A.MS > 0 && A.L === 0 && A.W === 0;
   if (isCtwa) { A.O = A.CO; }
@@ -360,6 +361,7 @@ export function aktual(insAll, clicks, leads, T, sel = { c: '', a: '', d: '' }) 
     { k: 'Landing page view', n: A.L, src: 'Meta', l: 'OCLP', r: div(A.L, A.K), t: Tm.oclp / 100, cost: div(A.S, A.L), max: Hm.max[2], cl: 'per LPV' },
     { k: 'Contact (klik WA)', n: A.W, src: `Aventra · ${A.WR > A.W ? `${num(A.WR)} klik, ${num(A.W)} orang` : 'orang unik'}${A.MC ? ` · Meta ${num(A.MC)}` : ''}`, l: 'Contact', r: div(A.W, A.L), t: Tm.contact / 100, cost: div(A.S, A.W), max: Hm.max[3], cl: 'per klik WA' },
     { k: 'Chat masuk', n: A.C, src: 'Aventra', l: 'Chat', r: div(A.C, A.W), t: Tm.chat / 100, cost: div(A.S, A.C), max: Hm.max[4], cl: 'per chat' },
+    { k: 'Lead Meta', n: A.LM, src: 'terkirim ke Meta · sesuai batas tahap', l: 'Lead', r: div(A.LM, A.C), t: null, cost: div(A.S, A.LM), max: null, cl: 'per lead' },
     { k: 'Purchase', n: A.P, src: 'Aventra', l: 'Purchase', r: div(A.P, A.C), t: Tm.purchase / 100, cost: div(A.S, A.P), max: Hm.cpaT, cl: 'CPA' },
   ];
   // titik bocor = tahap dengan rasio paling jauh di bawah patokan
@@ -374,7 +376,7 @@ let fxSeq = 0;
 export function flowSvg(steps, bad, vertical, boxW = 1000) {
   const id = 'fx' + (++fxSeq);
   const n = steps.length, top = Math.max(1, ...steps.map((s) => s.n || 0));
-  const st = (s, i) => (!i ? 'na' : !Number.isFinite(s.r) || s.t == null ? 'na' : s.r >= s.t ? 'ok' : 'bad');
+  const st = (s, i) => (!i ? 'na' : !Number.isFinite(s.r) ? 'na' : s.t == null || s.r >= s.t ? 'ok' : 'bad'); // tanpa patokan (Lead Meta) = netral hijau
   const short = (v) => (v >= 1e6 ? (v / 1e6).toFixed(1).replace('.', ',') + ' jt' : v >= 1e5 ? Math.round(v / 1e3) + ' rb' : num(v));
   const rnd = (a) => Math.round(a * 10) / 10;
   const defs = `<defs>
@@ -390,7 +392,7 @@ export function flowSvg(steps, bad, vertical, boxW = 1000) {
   const pill = (x, y, s, i, anchor = 'middle') => {
     if (!s.l) return '';
     const k = st(s, i), worst = s === bad;
-    const t1 = `${s.l} ${p1(s.r)}`, t2 = `patokan ${p1(s.t)}`;
+    const t1 = `${s.l} ${p1(s.r)}`, t2 = s.t == null ? 'dari chat masuk' : `patokan ${p1(s.t)}`;
     const w = Math.max(t1.length * 7.4, t2.length * 5.6) + 22, x0 = anchor === 'middle' ? x - w / 2 : x;
     return `<g class="fxp ${k} ${worst ? 'worst' : ''}"><rect x="${rnd(x0)}" y="${y - 19}" width="${rnd(w)}" height="38" rx="11"/>
       <text x="${rnd(x0 + w / 2)}" y="${y - 2}" class="t1">${esc(t1)}</text><text x="${rnd(x0 + w / 2)}" y="${y + 12}" class="t2">${esc(t2)}</text></g>`;
