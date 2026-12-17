@@ -246,7 +246,8 @@ function popupPayload() {
   const meta = [KAT[r.kategori] || 'Pengingat', r.target === 'Semua' ? 'Semua divisi' : r.target];
   if (orgs.length > 1 && org) meta.unshift(org.nama);
   const late = lateMin >= 5 ? 'Terlambat ' + (lateMin >= 60 ? Math.round(lateMin / 60) + ' jam' : lateMin + ' menit') + ' (PC tadi mati/tidur)' : '';
-  return { title: r.title, note: r.note || '', lokasi: r.lokasi || '', meta: test ? 'Uji coba' : meta.join(' · '), late, waiting: queue.length,
+  const sid = r.sound || (org && org.org_sound) || (orgs[0] && orgs[0].org_sound) || 'bawaan';
+  return { title: r.title, note: r.note || '', lokasi: r.lokasi || '', meta: test ? 'Uji coba' : meta.join(' · '), late, waiting: queue.length, sound: Sched.soundInfo(sid)[2],
     time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) };
 }
 function showNext() {
@@ -368,7 +369,7 @@ ipcMain.handle('panel:data', async () => {
   try { await fetchAll(); } catch (e) { return { ok: false, msg: e.message || String(e) }; }
   return {
     ok: true,
-    me: { email: email(), orgs: orgs.map((o) => ({ org_id: o.org_id, nama: o.nama, role: o.role, divisi: o.divisi || [], org_divisi: o.org_divisi || [], member_nama: o.member_nama })) },
+    me: { email: email(), orgs: orgs.map((o) => ({ org_id: o.org_id, nama: o.nama, role: o.role, divisi: o.divisi || [], org_divisi: o.org_divisi || [], member_nama: o.member_nama, org_sound: o.org_sound || 'bawaan' })) },
     device: DEVICE, version: APP_VER, update: Updater.info(), agendaUrl: cfg.agendaUrl, paused: !!cfg.paused,
     reminders: reminders.filter((r) => forMe(r) || r.created_by === email()).map((r) => ({ ...r, can_manage: canManage(r) })),
     states,
@@ -379,7 +380,7 @@ ipcMain.handle('panel:programs', async (_e, orgId) => {
   if (error) return [];
   return (data || []).map((x) => ({ id: x.id, divisi: x.data?.Divisi?.d || '', program: x.data?.Program?.d || '', tenggat: x.data?.Tenggat?.v || '' }));
 });
-const REM_FIELDS = ['org_id', 'title', 'note', 'kategori', 'target', 'lokasi', 'row_id', 'kind', 'once_at', 'interval_minutes', 'window_start', 'window_end', 'times', 'weekdays', 'month_days', 'end_date', 'start_at'];
+const REM_FIELDS = ['org_id', 'title', 'note', 'kategori', 'target', 'lokasi', 'row_id', 'sound', 'kind', 'once_at', 'interval_minutes', 'window_start', 'window_end', 'times', 'weekdays', 'month_days', 'end_date', 'start_at'];
 ipcMain.handle('rem:save', async (_e, { id, data }) => {
   try {
     const o = {};

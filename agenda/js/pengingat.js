@@ -91,6 +91,7 @@ function remCard(r) {
       el('div', null, [el('small', { text: 'Berikutnya' }), el('span', { class: r.active ? 'green' : 'muted', text: nx })]),
       r.lokasi ? el('div', null, [el('small', { text: 'Tempat / link' }), /^https?:\/\//.test(r.lokasi) ? el('a', { href: r.lokasi, target: '_blank', rel: 'noopener', text: r.lokasi }) : r.lokasi]) : null,
       prog ? el('div', null, [el('small', { text: 'Program' }), d(prog, 'Program')]) : null,
+      r.sound ? el('div', null, [el('small', { text: 'Suara' }), '🔊 ' + Sched.soundInfo(r.sound)[1]]) : null,
       el('div', null, [el('small', { text: 'Dibuat oleh' }), r.created_by])
     ])
   ];
@@ -165,6 +166,11 @@ function openRemForm(r, preset) {
   var fTime = el('input', { type: 'time', value: '09:00' });
   var fEnd = el('input', { type: 'date' }); fEnd.value = x.end_date || '';
   var preview = el('div', { class: 'preview' });
+  var fSound = el('select');
+  fSound.appendChild(el('option', { value: '', text: 'Ikut suara bawaan (' + Sched.soundInfo(ORG.org_sound || 'bawaan')[1] + ')' }));
+  Sched.SOUNDS.forEach(function (sd) { var op = el('option', { value: sd[0], text: sd[1] }); if (x.sound === sd[0]) op.selected = true; fSound.appendChild(op); });
+  var soundWrap = el('div', { class: 'field' }, [el('span', { class: 'fl', text: 'SUARA PENGINGAT' }), el('div', { class: 'saverow' }, [fSound,
+    el('button', { type: 'button', class: 'btn ghost', text: '▶ Dengar', onclick: function () { playSound(fSound.value || ORG.org_sound || 'bawaan'); } })])]);
 
   var katSeg = segment(KATEGORI.map(function (k) { return [k[1], k[2]]; }), KAT_LABEL[kat], function (lbl) { kat = KATEGORI.filter(function (k) { return k[1] === lbl; })[0][0]; draw(); });
   var kindSeg = segment(JENIS_JADWAL.map(function (k) { return [k[1], 's-wait']; }), JENIS_JADWAL.filter(function (k) { return k[0] === kind; })[0][1], function (lbl) { kind = JENIS_JADWAL.filter(function (k) { return k[1] === lbl; })[0][0]; draw(); });
@@ -218,6 +224,7 @@ function openRemForm(r, preset) {
       end_date: kind !== 'once' ? (fEnd.value || null) : null,
       start_at: editing && r.kind === 'interval' && kind === 'interval' && r.interval_minutes === (num(fH.value) * 60 + num(fM.value)) ? r.start_at : new Date().toISOString()
     };
+    if (isAdmin()) o.sound = fSound.value || null;
     if (kind === 'once') o.once_at = fOnce.value ? new Date(fOnce.value).toISOString() : null;
     if (kind === 'interval') { o.interval_minutes = num(fH.value) * 60 + num(fM.value); if (fWin.checked) { o.window_start = fWs.value; o.window_end = fWe.value; } o.weekdays = wdays.length ? wdays.slice() : null; }
     if (kind === 'daily') o.times = t;
@@ -269,6 +276,7 @@ function openRemForm(r, preset) {
   box.appendChild(el('div', { class: 'two' }, [el('div', { class: 'field' }, [el('span', { class: 'fl', text: 'UNTUK' }), fTarget]), progWrap]));
   box.appendChild(lokWrap);
   box.appendChild(el('div', { class: 'field' }, [el('span', { class: 'fl', text: 'CATATAN' }), fNote]));
+  if (isAdmin()) box.appendChild(soundWrap);
   box.appendChild(el('span', { class: 'fl', text: 'JADWAL' })); box.appendChild(kindSeg);
   box.appendChild(dyn);
   box.appendChild(preview);
@@ -331,6 +339,14 @@ function beep() {
     });
   } catch (e) {}
 }
+function soundIdFor(r) { return (r && r.sound) || (ORG && ORG.org_sound) || 'bawaan'; }
+var CUR_AUDIO = null;
+function playSound(id) {
+  var info = Sched.soundInfo(id);
+  try { if (CUR_AUDIO) { CUR_AUDIO.pause(); CUR_AUDIO = null; } } catch (e) {}
+  if (!info[2]) { beep(); return; }
+  try { CUR_AUDIO = new Audio('sound/' + info[2]); CUR_AUDIO.play().catch(function () { beep(); }); } catch (e) { beep(); }
+}
 function popMeta(it) {
   var r = it.r, m = [KAT_LABEL[r.kategori] || 'Pengingat', r.target === 'Semua' ? 'Semua divisi' : r.target];
   if (it.lateMin >= 5) m.push('terlambat ' + (it.lateMin >= 60 ? Math.round(it.lateMin / 60) + ' jam' : it.lateMin + ' menit'));
@@ -347,10 +363,12 @@ function showPop(it) { POPQ.push(it); osNotify(it); if (!POPCUR) nextPop(); else
 function nextPop() {
   POPCUR = POPQ.shift() || null;
   clearInterval(BEEP_T); clearInterval(TITLE_T);
+  try { if (CUR_AUDIO && !POPCUR) { CUR_AUDIO.pause(); CUR_AUDIO = null; } } catch (e) {}
   var ov = document.getElementById('pop');
   if (!POPCUR) { ov.style.display = 'none'; document.title = (ORG ? ORG.nama + ' · ' : '') + 'Aventra Agenda'; return; }
-  drawPop(); ov.style.display = 'flex'; beep();
-  var n = 0; BEEP_T = setInterval(function () { if (++n <= 4) beep(); else clearInterval(BEEP_T); }, 60000);
+  drawPop(); ov.style.display = 'flex';
+  var sid = soundIdFor(POPCUR.r); playSound(sid);
+  var n = 0; BEEP_T = setInterval(function () { if (++n <= 4) playSound(sid); else clearInterval(BEEP_T); }, 60000);
   var f = false; TITLE_T = setInterval(function () { document.title = (f = !f) ? '⏰ ' + POPCUR.r.title : 'Aventra Agenda'; }, 1000);
 }
 function drawPop() {

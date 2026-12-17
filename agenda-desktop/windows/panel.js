@@ -175,6 +175,7 @@ function renderMe() {
     kids.push(h('div', { class: 'sec' }, [h('h4', { text: o.nama }),
       kv('Login sebagai', o.role === 'admin' ? 'Admin' : 'Anggota'),
       kv('Divisi', o.divisi.length ? h('div', { class: 'dchips' }, o.divisi.map((d) => h('span', { class: 'dchip', text: d }))) : (o.role === 'admin' ? 'Semua (admin)' : '—')),
+      kv('Suara bawaan', '🔊 ' + Sched.soundInfo(o.org_sound)[1]),
       kv('Popup muncul untuk', o.role === 'admin' && !o.divisi.length ? 'Pengingat "Semua"' : ['Semua', ...o.divisi].join(', ')),
     ]));
   });
@@ -205,6 +206,16 @@ function updateSec() {
 }
 api.on('update:status', (u) => { if (!DATA) return; DATA.update = u; if (VIEW === 'me') renderMe(); });
 
+/* ---------- suara ---------- */
+const isAdminOf = (id) => { const o = orgOf(id); return !!o && o.role === 'admin'; };
+let AUD = null;
+function playSound(id) {
+  const file = Sched.soundInfo(id || 'bawaan')[2];
+  try { if (AUD) AUD.pause(); } catch (_) {}
+  if (!file) { try { const c = new AudioContext(), t = c.currentTime; [0, .22, .44].forEach((dt, i) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = i === 2 ? 1046 : 880; g.gain.setValueAtTime(.0001, t + dt); g.gain.exponentialRampToValueAtTime(.35, t + dt + .02); g.gain.exponentialRampToValueAtTime(.0001, t + dt + .2); o.connect(g).connect(c.destination); o.start(t + dt); o.stop(t + dt + .22); }); } catch (_) {} return; }
+  AUD = new Audio('../assets/sounds/' + file); AUD.play().catch(() => {});
+}
+
 /* ---------- konfirmasi ---------- */
 let confirmFn = null;
 function confirmBox(msg, yes, fn) { $('#confirmMsg').textContent = msg; $('#confirmYes').textContent = yes; confirmFn = fn; $('#confirm').classList.add('show'); }
@@ -227,7 +238,7 @@ async function openForm(r) {
     ih: r && r.interval_minutes ? Math.floor(r.interval_minutes / 60) : 2, im: r && r.interval_minutes ? r.interval_minutes % 60 : 0,
     win: !!(r && r.window_start), ws: ((r && r.window_start) || '08:00').slice(0, 5), we: ((r && r.window_end) || '17:00').slice(0, 5),
     weekdays: (r && r.weekdays) ? r.weekdays.slice() : [], month_days: (r && r.month_days) ? r.month_days.slice() : [],
-    times: (r && r.times) ? r.times.slice() : [], newTime: '09:00', end_date: (r && r.end_date) || '',
+    times: (r && r.times) ? r.times.slice() : [], newTime: '09:00', end_date: (r && r.end_date) || '', sound: (r && r.sound) || '',
   };
   $('#formTitle').textContent = editing ? 'Ubah pengingat' : 'Pengingat baru';
 
@@ -237,6 +248,7 @@ async function openForm(r) {
       lokasi: f.kategori === 'rapat' ? (f.lokasi.trim() || null) : null, row_id: f.kategori === 'program' ? (f.row_id || null) : null, kind: f.kind,
       once_at: null, interval_minutes: null, window_start: null, window_end: null, times: null, weekdays: null, month_days: null,
       end_date: f.kind !== 'once' ? (f.end_date || null) : null };
+    if (isAdminOf(f.org_id)) o.sound = f.sound || null;
     const im = (+f.ih || 0) * 60 + (+f.im || 0);
     o.start_at = editing && r.kind === 'interval' && f.kind === 'interval' && r.interval_minutes === im ? r.start_at : new Date().toISOString();
     const times = f.times.length ? f.times.slice() : [f.newTime];
@@ -280,6 +292,12 @@ async function openForm(r) {
       }));
     }
     kids.push(h('span', { class: 'fl', text: 'Catatan' }), (() => { const t = h('textarea', { placeholder: 'Agenda, bahan yang dibawa, dll. (opsional)' }); t.value = f.note; t.addEventListener('input', () => (f.note = t.value)); return t; })());
+    if (isAdminOf(f.org_id)) {
+      const og = orgOf(f.org_id);
+      kids.push(h('span', { class: 'fl', text: 'Suara pengingat' }), h('div', { class: 'row' }, [
+        (() => { const s = select('sound', [['', 'Ikut bawaan (' + Sched.soundInfo(og.org_sound)[1] + ')'], ...Sched.SOUNDS.map((x) => [x[0], x[1]])]); s.classList.add('grow'); return s; })(),
+        h('button', { type: 'button', class: 'addt', text: '▶ Dengar', onclick: () => playSound(f.sound || og.org_sound) })]));
+    }
     kids.push(h('span', { class: 'fl', text: 'Jadwal' }), seg(KINDS, f.kind, 'small', (k) => { f.kind = k; draw(); }));
 
     if (f.kind === 'once') {

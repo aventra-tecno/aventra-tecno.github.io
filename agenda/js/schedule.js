@@ -173,7 +173,20 @@
     return out;
   }
 
-  const api = { computeNext, describe, fmtDate, DAYS, pickDue };
+  // pilihan suara pengingat: [id, nama, file]. File ada di agenda/sound/ (web) dan assets/sounds/ (Windows).
+  const SOUNDS = [
+    ['bawaan', 'Ting-ting (bawaan)', null],
+    ['cihuy', 'Cihuy', 'cihuy.mp3'],
+    ['hihuu', 'Hihuu', 'hihuu.mp3'],
+    ['wiwok-detok', 'Wiwok detok', 'wiwok-detok.mp3'],
+    ['hidup-jokowi', 'Hidup Jokowi', 'hidup-jokowi.mp3'],
+    ['saya-akan-lawan', 'Saya akan lawan', 'saya-akan-lawan.mp3'],
+    ['berisik', 'Berisik', 'berisik.mp3'],
+    ['asli', 'Asli', 'asli.mp3'],
+  ];
+  function soundInfo(id) { return SOUNDS.find((x) => x[0] === id) || SOUNDS[0]; }
+
+  const api = { computeNext, describe, fmtDate, DAYS, pickDue, SOUNDS, soundInfo };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Sched = api;
 })(this);

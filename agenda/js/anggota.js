@@ -31,6 +31,20 @@ function drawAnggota(app) {
   });
   app.appendChild(wrap);
 
+  // suara bawaan organisasi
+  var sc = el('div', { class: 'card', style: 'margin-top:18px' }, [el('h3', { text: 'Suara pengingat' }), el('p', { class: 'hint', text: 'Suara bawaan untuk semua pengingat di web dan aplikasi Windows. Suara khusus bisa dipilih per pengingat saat membuat atau mengubahnya.' })]);
+  var sl = el('div', { class: 'soundlist' });
+  Sched.SOUNDS.forEach(function (sd) {
+    var on = (ORG.org_sound || 'bawaan') === sd[0];
+    sl.appendChild(el('div', { class: 'sounditem' + (on ? ' on' : '') }, [
+      el('button', { class: 'play', title: 'Dengar', text: '▶', onclick: function () { playSound(sd[0]); } }),
+      el('b', { text: sd[1] }),
+      on ? el('span', { class: 'pill s-ok', text: '✓ Dipakai' }) : el('button', { class: 'btn ghost', text: 'Pakai', onclick: function () { saveOrgSound(sd[0]); } })
+    ]));
+  });
+  sc.appendChild(sl);
+  app.appendChild(sc);
+
   // divisi organisasi
   var dv = el('div', { class: 'card', style: 'margin-top:18px' }, [el('h3', { text: 'Divisi' }), el('p', { class: 'hint', text: 'Daftar divisi dipakai untuk akun anggota dan tujuan pengingat.' })]);
   var chips = el('div', { class: 'goals' });
@@ -56,6 +70,11 @@ function drawAnggota(app) {
   app.appendChild(lc);
 }
 
+async function saveOrgSound(id) {
+  var res = await SB.from('ag_orgs').update({ sound: id }).eq('id', ORG.org_id);
+  if (res.error) { toast('Gagal: ' + errMsg(res.error), true); return; }
+  ORG.org_sound = id; toast('Suara bawaan: ' + Sched.soundInfo(id)[1] + ' ✓'); playSound(id); render();
+}
 async function saveDivisi(list) {
   var res = await SB.from('ag_orgs').update({ divisi: list }).eq('id', ORG.org_id);
   if (res.error) { toast('Gagal: ' + errMsg(res.error), true); return; }

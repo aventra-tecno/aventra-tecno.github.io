@@ -60,3 +60,13 @@ html.no-scroll, html.no-scroll body { overflow: hidden; }
 .brandbox.login { background:none; border:0; padding:0; margin-bottom:10px; }
 .brandbox.login .brandlogo { height:30px; max-width:170px; }
 @media (max-width:900px) { .brandbox { padding:8px 10px; margin-bottom:4px; } .brandlogo { height:20px; } .orgname { margin:0 2px 8px; } }
+
+/* v1.0.3 · pilihan suara */
+.soundlist { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:8px; }
+.sounditem { display:flex; align-items:center; gap:10px; border:1px solid var(--line); border-radius:12px; padding:8px 10px; background:#fff; }
+.sounditem.on { border-color:var(--ok); background:var(--okbg); }
+.sounditem b { flex:1; font-size:13.5px; }
+.sounditem .play { width:34px; height:34px; border-radius:50%; border:0; background:var(--navy); color:#fff; cursor:pointer; font-size:12px; flex:none; }
+.sounditem .play:hover { background:var(--gold); }
+.sounditem .btn { padding:6px 12px; }
+.saverow .btn { white-space:nowrap; }
