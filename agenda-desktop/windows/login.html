@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8" /><title>Aventra Agenda — Login</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'" />
+<link rel="stylesheet" href="common.css" />
+<style>
+  body { background: radial-gradient(120% 120% at 0% 0%, #272C7A 0%, #14173F 65%); color: #fff; min-height: 100vh; }
+  .logo { font-family: Cambria, Georgia, serif; font-size: 24px; font-weight: 700; letter-spacing: .06em; } .logo span { color: #D4B57A; }
+  .by { color: #A9ACD6; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; margin: 2px 0 18px; }
+  p { color: #C9CBEA; font-size: 13.5px; } label { color: #C9CBEA; }
+  input { border: 0; color: #14173F; }
+  summary { color: #A9ACD6; } a { color: #D4B57A; }
+</style></head>
+<body><div class="wrap" style="padding:30px 28px">
+  <div class="logo">AVENTRA <span>AGENDA</span></div>
+  <div class="by">untuk Windows</div>
+  <p>Masuk dengan akun yang sama seperti di web. Setelah itu aplikasi berjalan diam-diam di ikon pojok kanan bawah dan memunculkan pengingat divisi Anda.</p>
+  <form id="f">
+    <label>EMAIL</label><input id="email" type="email" autocomplete="email" />
+    <label>PASSWORD</label><input id="password" type="password" autocomplete="current-password" />
+    <button class="btn gold block" type="submit" id="go">Masuk</button>
+    <button class="btn block" type="button" id="logout" style="display:none">Keluar akun</button>
+    <p id="msg" class="msg"></p>
+    <p class="small">Belum punya password? Buka web Aventra Agenda, pilih <b>Belum punya password? Buat akun</b>.</p>
+    <details><summary>Pengaturan lanjutan</summary>
+      <label>ALAMAT WEB AVENTRA AGENDA</label><input id="agendaUrl" placeholder="https://app.aventra.id/agenda/" />
+    </details>
+  </form>
+</div>
+<script>
+  const $ = (s) => document.querySelector(s);
+  (async () => {
+    const d = await api.invoke('login:get');
+    $('#agendaUrl').value = d.agendaUrl || '';
+    $('#email').value = d.email || '';
+    if (d.loggedIn) { $('#logout').style.display = ''; $('#msg').className = 'msg ok'; $('#msg').textContent = 'Sedang masuk sebagai ' + d.email; }
+  })();
+  $('#f').onsubmit = async (e) => {
+    e.preventDefault();
+    const m = $('#msg'); m.className = 'msg'; m.textContent = 'Memproses…';
+    const r = await api.invoke('login:submit', { agendaUrl: $('#agendaUrl').value, email: $('#email').value, password: $('#password').value });
+    m.className = 'msg ' + (r.ok ? 'ok' : 'err');
+    m.textContent = r.ok ? '✔ Berhasil. Pengingat aktif di pojok kanan bawah.' : r.msg;
+  };
+  $('#logout').onclick = async () => { await api.invoke('login:logout'); location.reload(); };
+</script>
+</body></html>

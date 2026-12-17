@@ -1,0 +1,49 @@
+{
+  "name": "aventra-agenda-desktop",
+  "productName": "Aventra Agenda",
+  "version": "1.0.0",
+  "description": "Aventra Agenda untuk Windows: pengingat rapat & program kerja di pojok kanan bawah",
+  "main": "main.js",
+  "author": "Akhmad Janni",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.1"
+  },
+  "devDependencies": {
+    "electron": "^45.8.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "id.aventra.agenda",
+    "productName": "Aventra Agenda",
+    "files": [
+      "main.js",
+      "preload.js",
+      "schedule.js",
+      "config.default.json",
+      "windows/**",
+      "assets/**",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico",
+      "signExecutable": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": false,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Aventra Agenda",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "artifactName": "Aventra-Agenda-Setup-${version}.exe"
+    }
+  }
+}

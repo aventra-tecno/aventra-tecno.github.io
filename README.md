@@ -3,3 +3,8 @@
 Repo ini hanya untuk file `.well-known/assetlinks.json` (bukti kepemilikan aplikasi Android / TWA).
 Isi `assetlinks.json` disalin dari repo lama `falcoraea.github.io` (isinya sama selama kunci aplikasi tidak berubah).
 Jangan upload `signing.keystore` atau `signing-key-info.txt` ke repo mana pun.
+
+## Aventra Agenda (`/agenda/`)
+Pengingat rapat, program kerja, dan lainnya per divisi + data Program Kerja (Raker). Database: Supabase (tabel berawalan `ag_`).
+- `agenda/config.json` → isi `supabaseUrl` dan `anonKey` (publishable key saja, jangan service_role).
+- `agenda-desktop/` → sumber aplikasi tray Windows; installer dibangun otomatis oleh workflow `.github/workflows/agenda-desktop.yml` ke Release `agenda-desktop`.

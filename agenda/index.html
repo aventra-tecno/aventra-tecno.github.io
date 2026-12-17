@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aventra Agenda</title>
+<meta name="description" content="Pengingat rapat, program kerja, dan lainnya per divisi — dari Aventra.">
+<meta name="theme-color" content="#14173F">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/raker.css">
+<link rel="stylesheet" href="css/agenda.css">
+</head>
+<body>
+<div class="shell">
+  <aside>
+    <div class="logo"><span id="logoName">AVENTRA</span> <span>AGENDA</span></div>
+    <div class="logo-by">by Aventra</div>
+    <select id="orgSel" class="orgsel" style="display:none" onchange="pickOrg(this.value)"></select>
+    <div class="nav" id="nav"></div>
+    <div class="side-foot">
+      <div id="who"></div><div id="upd">Memuat…</div>
+      <button onclick="load()">↻ Muat ulang data</button>
+      <button onclick="exportExcel()">⬇ Unduh Excel</button>
+      <button onclick="testPop()">🔔 Uji popup</button>
+      <button onclick="doLogout()">Keluar</button>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="top"><div><h1 id="ptitle">Pengingat</h1><p id="psub"></p></div></div>
+    <div id="app"><div class="loading">Memuat…</div></div>
+  </div>
+</div>
+
+<div id="login">
+  <form class="lcard" onsubmit="doLogin(event)">
+    <div class="logo" style="color:#fff;margin-bottom:6px">AVENTRA <span>AGENDA</span></div>
+    <div class="lbrand">Pengingat program · rapat · lainnya</div>
+    <p class="lsub" id="lsub">Masuk untuk melihat program kerja dan pengingat.</p>
+    <div id="lemailwrap"><label class="llab" for="lemail">Email</label>
+    <input id="lemail" type="email" autocomplete="username" placeholder="nama@perusahaan.co.id"></div>
+    <div id="lpasswrap"><label class="llab" for="lpass">Password</label>
+    <input id="lpass" type="password" autocomplete="current-password" placeholder="••••••••"></div>
+    <button id="lbtn" class="btn gold" type="submit" style="width:100%;margin-top:18px;padding:12px">Masuk</button>
+    <div id="lmsg" class="lmsg"></div>
+    <div class="llinks" id="llinks">
+      <a data-m="masuk" onclick="setLoginMode('masuk')">← Kembali masuk</a>
+      <a data-m="daftar" onclick="setLoginMode('daftar')">Belum punya password? Buat akun</a>
+      <a data-m="lupa" onclick="setLoginMode('lupa')">Lupa password</a>
+    </div>
+  </form>
+</div>
+
+<div id="pop">
+  <div class="pop">
+    <div class="ph"><span class="bell">⏰</span><div><small id="popMeta"></small></div><button class="x" onclick="popAction('done')" title="Tutup">✕</button></div>
+    <div class="pb">
+      <h2 id="popTitle"></h2>
+      <div class="lok" id="popLok"></div>
+      <div class="note" id="popNote"></div>
+      <div class="acts">
+        <button class="btn ok" onclick="popAction('done')">✔ Oke, selesai</button>
+        <button class="btn ghost" onclick="popAction('snooze',10)">Tunda 10 mnt</button>
+        <button class="btn ghost" onclick="popAction('snooze',30)">30 mnt</button>
+        <button class="btn ghost" onclick="popAction('snooze',60)">1 jam</button>
+      </div>
+      <div class="muted" id="popQ" style="margin-top:8px;font-size:12px"></div>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/schedule.js"></script>
+<script src="js/app.js"></script>
+<script src="js/raker.js"></script>
+<script src="js/pengingat.js"></script>
+<script src="js/anggota.js"></script>
+</body>
+</html>

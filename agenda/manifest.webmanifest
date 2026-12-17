@@ -1,0 +1,14 @@
+{
+  "name": "Aventra Agenda",
+  "short_name": "Agenda",
+  "description": "Pengingat rapat, program kerja, dan lainnya per divisi.",
+  "start_url": "/agenda/",
+  "scope": "/agenda/",
+  "display": "standalone",
+  "background_color": "#14173F",
+  "theme_color": "#14173F",
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

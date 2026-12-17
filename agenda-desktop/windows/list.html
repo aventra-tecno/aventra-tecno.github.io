@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8" /><title>Pengingat saya</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'" />
+<link rel="stylesheet" href="common.css" />
+<style>
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .h { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .tag { font-size: 10.5px; font-weight: 700; color: #B8924A; text-transform: uppercase; letter-spacing: .07em; }
+  .pill { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 20px; background: #E4ECFB; color: #2F5BB7; }
+  .t { font-weight: 700; font-size: 15px; color: #14173F; margin-top: 4px; } .n { color: #475569; white-space: pre-wrap; }
+  .d { color: #6E7088; font-size: 12px; margin-top: 4px; } .x { color: #2E7D57; font-weight: 600; font-size: 13px; margin-top: 2px; }
+  .off { opacity: .55; }
+</style></head>
+<body><div class="wrap">
+  <div class="top"><h1>Pengingat saya</h1><button class="btn gold" id="add">+ Tambah / ubah</button></div>
+  <div id="list"><p class="muted">Memuat…</p></div>
+</div>
+<script>
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  async function load() {
+    const rows = await api.invoke('list:get');
+    $('#list').innerHTML = rows.length ? rows.map((r) => `<div class="card ${r.active ? '' : 'off'}">
+      <div class="h"><span class="tag">${esc(r.target)}</span><span class="pill">${esc(r.kategori)}</span></div>
+      <div class="t">${esc(r.title)}</div>${r.note ? `<div class="n">${esc(r.note)}</div>` : ''}${r.lokasi ? `<div class="n">📍 ${esc(r.lokasi)}</div>` : ''}
+      <div class="d">${esc(r.desc)}</div><div class="x">${esc(r.next)}</div></div>`).join('')
+      : '<p class="muted">Belum ada pengingat untuk divisi Anda.</p>';
+  }
+  $('#add').onclick = () => api.invoke('list:openWeb');
+  api.on('list:refresh', load);
+  load();
+</script>
+</body></html>

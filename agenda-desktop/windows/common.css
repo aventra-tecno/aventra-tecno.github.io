@@ -1,0 +1,15 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #F4F5F9; color: #23263F; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+.wrap { padding: 18px; }
+h1 { font-family: Cambria, Georgia, serif; font-size: 22px; margin: 0 0 4px; color: #14173F; }
+.muted { color: #6E7088; } .small { font-size: 12px; }
+label { display: block; font-weight: 600; margin: 12px 0 5px; font-size: 12px; letter-spacing: .03em; }
+input { width: 100%; padding: 10px 12px; border: 1px solid #E6E7EF; border-radius: 10px; font: inherit; background: #fff; }
+input:focus { outline: none; box-shadow: 0 0 0 3px rgba(212,181,122,.45); }
+.btn { border: 1px solid #E6E7EF; background: #fff; color: #1E2266; border-radius: 10px; padding: 10px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+.btn.gold { background: #B8924A; border-color: #B8924A; color: #fff; }
+.btn.block { width: 100%; margin-top: 16px; }
+.card { background: #fff; border: 1px solid #E6E7EF; border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; box-shadow: 0 1px 2px rgba(20,23,63,.04), 0 6px 18px rgba(20,23,63,.05); }
+.msg { min-height: 20px; margin-top: 10px; font-size: 13px; }
+.msg.err { color: #FFB4AE; } .msg.ok { color: #9FE3BE; }
+details { margin-top: 14px; } summary { cursor: pointer; font-size: 12.5px; }

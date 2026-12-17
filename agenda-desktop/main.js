@@ -1,0 +1,331 @@
+// Aventra Agenda Desktop — aplikasi tray Windows
+// Jalan diam-diam di ikon pojok kanan bawah, cek pengingat tiap 30 detik,
+// popup di pojok kanan bawah untuk pengingat divisi sendiri + "Semua".
+const {
+  app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, shell, powerMonitor,
+} = require('electron');
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const { createClient } = require('@supabase/supabase-js');
+const Sched = require('./schedule');
+
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
+if (process.platform === 'win32') app.setAppUserModelId('id.aventra.agenda');
+
+const CHECK_MS = 30000;
+const DEVICE = 'PC ' + os.hostname();
+const KAT = { rapat: 'Rapat', program: 'Program kerja', lainnya: 'Pengingat' };
+const asset = (f) => path.join(__dirname, 'assets', f);
+const win = (f) => path.join(__dirname, 'windows', f);
+
+/* ---------------- konfigurasi & sesi (%APPDATA%\Aventra Agenda) ---------------- */
+const cfgFile = () => path.join(app.getPath('userData'), 'config.json');
+const sessFile = () => path.join(app.getPath('userData'), 'session.json');
+function readJson(f, fb) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return fb; } }
+function writeJson(f, d) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(d, null, 2)); }
+
+let cfg = null;
+function loadCfg() {
+  const defaults = readJson(path.join(__dirname, 'config.default.json'), {});
+  cfg = { agendaUrl: 'https://app.aventra.id/agenda/', supabaseUrl: '', anonKey: '', autostart: true, paused: false, ...defaults, ...readJson(cfgFile(), {}) };
+  if (process.env.AGENDA_URL) cfg.agendaUrl = process.env.AGENDA_URL;
+  if (!/\/$/.test(cfg.agendaUrl)) cfg.agendaUrl += '/';
+}
+function saveCfg() { writeJson(cfgFile(), cfg); }
+
+// Supabase URL & publishable key diambil dari web Agenda, jadi aplikasi tidak perlu dibangun ulang bila berubah
+async function syncRemoteConfig() {
+  try {
+    const r = await fetch(cfg.agendaUrl + 'config.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    if (j.supabaseUrl && j.anonKey && !/ISI_/.test(j.supabaseUrl + j.anonKey)) {
+      const changed = j.supabaseUrl !== cfg.supabaseUrl || j.anonKey !== cfg.anonKey;
+      cfg.supabaseUrl = j.supabaseUrl; cfg.anonKey = j.anonKey; saveCfg();
+      return { ok: true, changed };
+    }
+    return { ok: !!cfg.supabaseUrl, msg: 'Web Agenda belum dihubungkan ke database (config.json masih kosong).' };
+  } catch (e) {
+    return { ok: !!cfg.supabaseUrl, msg: 'Tidak bisa membuka ' + cfg.agendaUrl + ' (' + e.message + ')' };
+  }
+}
+
+const fileStorage = {
+  getItem: (k) => readJson(sessFile(), {})[k] ?? null,
+  setItem: (k, v) => { const s = readJson(sessFile(), {}); s[k] = v; writeJson(sessFile(), s); },
+  removeItem: (k) => { const s = readJson(sessFile(), {}); delete s[k]; writeJson(sessFile(), s); },
+};
+
+/* ---------------- state ---------------- */
+let sb = null, user = null, orgs = [];
+let tray = null, loginWin = null, listWin = null, webWin = null, popupWin = null, loopTimer = null;
+let reminders = [], states = {}, lastCheck = null, lastError = null;
+const queue = [];
+let current = null;
+
+function makeClient() {
+  if (sb) { try { sb.auth.stopAutoRefresh(); } catch (_) {} }
+  sb = createClient(cfg.supabaseUrl, cfg.anonKey, {
+    auth: { storage: fileStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+  });
+  sb.auth.onAuthStateChange((_e, s) => { user = s?.user || null; updateTray(); });
+}
+const email = () => String(user?.email || '').toLowerCase();
+function forMe(r) {
+  const o = orgs.find((x) => x.org_id === r.org_id);
+  if (!o) return false;
+  return r.target === 'Semua' || (o.divisi || []).includes(r.target) || r.created_by === email();
+}
+
+/* ---------------- autostart ---------------- */
+function applyAutostart() {
+  if (!app.isPackaged) return;
+  app.setLoginItemSettings({ openAtLogin: !!cfg.autostart, name: 'AventraAgenda', args: ['--hidden'] });
+}
+
+/* ---------------- tray ---------------- */
+function trayIcon() {
+  const img = nativeImage.createFromPath(asset(cfg.paused ? 'tray-paused.png' : 'tray.png'));
+  const img2 = nativeImage.createFromPath(asset(cfg.paused ? 'tray-paused@2x.png' : 'tray@2x.png'));
+  if (!img2.isEmpty()) img.addRepresentation({ scaleFactor: 2, buffer: img2.toPNG() });
+  return img;
+}
+function nextUp() {
+  const now = Date.now();
+  return reminders.filter((r) => forMe(r) && r.active && r.next_run_at)
+    .map((r) => ({ r, t: new Date(r.next_run_at).getTime() })).filter((x) => x.t >= now - 60000)
+    .sort((a, b) => a.t - b.t)[0];
+}
+function updateTray() {
+  if (!tray) return;
+  tray.setImage(trayIcon());
+  const nx = nextUp();
+  let tip = 'Aventra Agenda';
+  if (!user) tip += ' — belum login';
+  else if (cfg.paused) tip += ' — dijeda';
+  else if (nx) tip += `\nBerikutnya: ${nx.r.title}\n${Sched.fmtDate(nx.t)}`;
+  else tip += ' — tidak ada jadwal';
+  tray.setToolTip(tip.slice(0, 127));
+  const org = orgs[0];
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: user ? `${email()}${org ? ' · ' + (org.role === 'admin' ? 'Admin' : (org.divisi || []).join(', ')) : ''}` : 'Belum login', enabled: false },
+    { label: nx && user ? `Berikutnya: ${nx.r.title} · ${Sched.fmtDate(nx.t)}`.slice(0, 90) : 'Tidak ada jadwal berikutnya', enabled: false },
+    { label: lastError ? `⚠ ${lastError}`.slice(0, 90) : (lastCheck ? `Cek terakhir ${lastCheck.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}` : 'Belum cek'), enabled: false },
+    { type: 'separator' },
+    { label: 'Lihat pengingat saya', click: openList, enabled: !!user },
+    { label: 'Buka Aventra Agenda (tambah / ubah)…', click: openWeb },
+    { label: 'Cek sekarang', click: () => checkDue(), enabled: !!user },
+    { label: 'Uji popup', click: testPopup },
+    { type: 'separator' },
+    { label: 'Jeda semua pengingat', type: 'checkbox', checked: !!cfg.paused, click: (m) => { cfg.paused = m.checked; saveCfg(); updateTray(); if (!cfg.paused) checkDue(); } },
+    { label: 'Jalankan saat Windows menyala', type: 'checkbox', checked: !!cfg.autostart, click: (m) => { cfg.autostart = m.checked; saveCfg(); applyAutostart(); } },
+    { label: user ? 'Ganti akun…' : 'Login…', click: openLogin },
+    { type: 'separator' },
+    { label: 'Keluar dari Aventra Agenda', click: () => { app.isQuitting = true; app.quit(); } },
+  ]));
+}
+function createTray() {
+  tray = new Tray(trayIcon());
+  tray.on('click', () => (user ? openList() : openLogin()));
+  updateTray();
+}
+
+/* ---------------- jendela ---------------- */
+function baseWin(opts) {
+  return new BrowserWindow({
+    show: false, autoHideMenuBar: true, icon: asset('icon.png'), backgroundColor: '#F4F5F9',
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
+    ...opts,
+  });
+}
+function openLogin() {
+  if (loginWin) { loginWin.show(); loginWin.focus(); return; }
+  loginWin = baseWin({ width: 440, height: 640, resizable: false, title: 'Aventra Agenda — Login', backgroundColor: '#14173F' });
+  loginWin.loadFile(win('login.html'));
+  loginWin.once('ready-to-show', () => loginWin.show());
+  loginWin.on('closed', () => { loginWin = null; });
+}
+function openList() {
+  if (!user) return openLogin();
+  if (listWin) { listWin.show(); listWin.focus(); listWin.webContents.send('list:refresh'); return; }
+  listWin = baseWin({ width: 500, height: 660, title: 'Pengingat saya — Aventra Agenda' });
+  listWin.loadFile(win('list.html'));
+  listWin.once('ready-to-show', () => listWin.show());
+  listWin.on('closed', () => { listWin = null; });
+}
+function openWeb() {
+  if (webWin) { webWin.show(); webWin.focus(); return; }
+  webWin = new BrowserWindow({ width: 1200, height: 860, title: 'Aventra Agenda', autoHideMenuBar: true, icon: asset('icon.png'),
+    webPreferences: { partition: 'persist:agenda' } });
+  webWin.loadURL(cfg.agendaUrl);
+  webWin.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+  webWin.on('closed', () => { webWin = null; checkDue(); });
+}
+
+/* ---------------- popup pojok kanan bawah ---------------- */
+const POP_W = 420, POP_H = 270;
+function ensurePopup() {
+  if (popupWin && !popupWin.isDestroyed()) return popupWin;
+  const { workArea } = screen.getPrimaryDisplay();
+  popupWin = new BrowserWindow({
+    width: POP_W, height: POP_H, x: workArea.x + workArea.width - POP_W - 12, y: workArea.y + workArea.height - POP_H - 12,
+    frame: false, resizable: false, movable: true, minimizable: false, maximizable: false, skipTaskbar: true,
+    alwaysOnTop: true, show: false, transparent: true, hasShadow: true, focusable: true,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
+  });
+  popupWin.setAlwaysOnTop(true, 'screen-saver');
+  popupWin.setVisibleOnAllWorkspaces(true);
+  popupWin.loadFile(win('popup.html'));
+  popupWin.on('closed', () => { popupWin = null; });
+  return popupWin;
+}
+function popupPayload() {
+  if (!current) return null;
+  const { r, lateMin, test } = current;
+  const org = orgs.find((o) => o.org_id === r.org_id);
+  const meta = [KAT[r.kategori] || 'Pengingat', r.target === 'Semua' ? 'Semua divisi' : r.target];
+  if (orgs.length > 1 && org) meta.unshift(org.nama);
+  const late = lateMin >= 5 ? 'Terlambat ' + (lateMin >= 60 ? Math.round(lateMin / 60) + ' jam' : lateMin + ' menit') + ' (PC tadi mati/tidur)' : '';
+  return { title: r.title, note: r.note || '', lokasi: r.lokasi || '', meta: test ? 'Uji coba' : meta.join(' · '), late, waiting: queue.length,
+    time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) };
+}
+function showNext() {
+  current = queue.shift() || null;
+  if (!current) { if (popupWin) popupWin.hide(); return; }
+  const w = ensurePopup();
+  const send = () => { w.webContents.send('popup:show', popupPayload()); w.showInactive(); w.moveTop(); };
+  if (w.webContents.isLoading()) w.webContents.once('did-finish-load', send); else send();
+}
+function enqueue(item) {
+  if (queue.some((q) => q.r.id === item.r.id) || (current && current.r.id === item.r.id)) return;
+  queue.push(item);
+  if (!current) showNext(); else if (popupWin) popupWin.webContents.send('popup:show', popupPayload());
+}
+function testPopup() {
+  enqueue({ r: { id: 'test', title: 'Uji popup berhasil 🎉', note: 'Begini tampilan pengingat nanti di pojok kanan bawah.', kategori: 'rapat', target: 'Semua', lokasi: 'Ruang rapat' }, lateMin: 0, test: true });
+}
+async function logAction(r, action, occurrence) {
+  try { await sb.from('ag_reminder_logs').insert({ org_id: r.org_id, reminder_id: r.id, action, device: DEVICE, occurrence: occurrence || null }); } catch (_) {}
+}
+ipcMain.handle('popup:action', async (_e, { action, minutes }) => {
+  const item = current;
+  showNext();
+  if (!item || item.test) return;
+  if (action === 'done') await logAction(item.r, 'done', item.occurrence);
+  if (action === 'snooze') {
+    const until = new Date(Date.now() + minutes * 60000).toISOString();
+    const { error } = await sb.from('ag_reminder_state').upsert({ reminder_id: item.r.id, user_id: user.id, snooze_until: until });
+    if (!error) { states[item.r.id] = { ...(states[item.r.id] || {}), snooze_until: until }; await logAction(item.r, 'snoozed', item.occurrence); }
+  }
+});
+ipcMain.handle('popup:open', (_e, url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); });
+
+/* ---------------- inti: cek jadwal ---------------- */
+async function fetchAll() {
+  const o = await sb.rpc('ag_my_orgs');
+  if (o.error) throw o.error;
+  orgs = o.data || [];
+  const r = await sb.from('ag_reminders').select('*').order('next_run_at', { ascending: true });
+  if (r.error) throw r.error;
+  reminders = r.data || [];
+  const s = await sb.from('ag_reminder_state').select('reminder_id,last_seen,snooze_until');
+  states = {};
+  (s.data || []).forEach((x) => { states[x.reminder_id] = x; });
+  if (listWin) listWin.webContents.send('list:refresh');
+}
+let checking = false;
+async function checkDue() {
+  if (!sb || !user || checking) return;
+  checking = true;
+  try {
+    await fetchAll();
+    lastCheck = new Date(); lastError = null;
+    if (!orgs.length) { lastError = 'Akun belum didaftarkan admin'; return; }
+    if (cfg.paused) return;
+    const now = new Date();
+    let moved = false;
+    for (const r of reminders.filter(forMe)) {
+      if (r.active && r.next_run_at && new Date(r.next_run_at) <= now) {
+        const nx = Sched.computeNext(r, now); // jadwal terlewat saat PC mati tidak ditumpuk
+        await sb.rpc('ag_advance', { p_id: r.id, p_expected: r.next_run_at, p_next: nx ? nx.toISOString() : null });
+        moved = true;
+      }
+    }
+    if (moved) await fetchAll();
+    for (const it of Sched.pickDue(reminders.filter(forMe), states, now, 12)) {
+      if (queue.some((q) => q.r.id === it.r.id) || (current && current.r.id === it.r.id)) continue;
+      const st = { reminder_id: it.r.id, user_id: user.id, snooze_until: null };
+      if (it.occurrence) st.last_seen = it.occurrence;
+      const { error } = await sb.from('ag_reminder_state').upsert(st);
+      if (error) continue;
+      states[it.r.id] = { ...(states[it.r.id] || {}), ...st };
+      logAction(it.r, 'shown', it.occurrence);
+      enqueue(it);
+    }
+  } catch (e) {
+    lastError = 'Gagal cek: ' + (e.message || e);
+  } finally { checking = false; updateTray(); }
+}
+function startLoop() { clearInterval(loopTimer); loopTimer = setInterval(checkDue, CHECK_MS); checkDue(); }
+
+/* ---------------- IPC: login & daftar ---------------- */
+ipcMain.handle('login:get', () => ({ agendaUrl: cfg.agendaUrl, email: user?.email || '', loggedIn: !!user }));
+ipcMain.handle('login:submit', async (_e, f) => {
+  try {
+    if (f.agendaUrl && f.agendaUrl.trim()) { cfg.agendaUrl = f.agendaUrl.trim().replace(/\/?$/, '/'); saveCfg(); }
+    const c = await syncRemoteConfig();
+    if (!cfg.supabaseUrl || !cfg.anonKey) return { ok: false, msg: c.msg || 'Pengaturan database belum tersedia.' };
+    if (!f.email || !f.password) return { ok: false, msg: 'Isi email & password.' };
+    try { fs.unlinkSync(sessFile()); } catch (_) {}
+    makeClient();
+    const { data, error } = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.password });
+    if (error) return { ok: false, msg: /invalid/i.test(error.message) ? 'Email atau password salah. Belum punya password? Buat dulu di web Aventra Agenda.' : error.message };
+    user = data.user;
+    const o = await sb.rpc('ag_my_orgs');
+    if (!o.error && !(o.data || []).length) { await sb.auth.signOut({ scope: 'local' }); user = null; return { ok: false, msg: 'Akun ini belum didaftarkan admin di menu Anggota.' }; }
+    startLoop(); updateTray();
+    setTimeout(() => loginWin && loginWin.close(), 900);
+    return { ok: true };
+  } catch (e) { return { ok: false, msg: 'Error: ' + (e.message || e) }; }
+});
+ipcMain.handle('login:logout', async () => {
+  try { await sb?.auth.signOut({ scope: 'local' }); } catch (_) {}
+  try { fs.unlinkSync(sessFile()); } catch (_) {}
+  user = null; reminders = []; orgs = []; clearInterval(loopTimer); updateTray();
+  return true;
+});
+ipcMain.handle('list:get', async () => {
+  try { await fetchAll(); } catch (_) {}
+  const now = Date.now();
+  return reminders.filter(forMe).map((r) => {
+    const st = states[r.id] || {};
+    let next;
+    if (st.snooze_until && new Date(st.snooze_until) > now) next = '⏸ Ditunda sampai ' + Sched.fmtDate(st.snooze_until);
+    else if (!r.active) next = r.last_run_at ? '✔ Terakhir ' + Sched.fmtDate(r.last_run_at) : 'Nonaktif';
+    else next = r.next_run_at ? '⏭ ' + Sched.fmtDate(r.next_run_at) : 'Tidak ada jadwal lagi';
+    const t = r.active ? new Date(r.next_run_at || 8.64e15).getTime() : 8.64e15;
+    return { id: r.id, title: r.title, note: r.note, lokasi: r.lokasi, kategori: KAT[r.kategori] || 'Pengingat',
+      target: r.target === 'Semua' ? 'Semua divisi' : r.target, desc: Sched.describe(r), next, active: r.active, sort: t - now };
+  }).sort((a, b) => a.sort - b.sort);
+});
+ipcMain.handle('list:openWeb', () => openWeb());
+
+/* ---------------- start ---------------- */
+app.whenReady().then(async () => {
+  loadCfg();
+  applyAutostart();
+  createTray();
+  await syncRemoteConfig();
+  if (cfg.supabaseUrl && cfg.anonKey) {
+    try { makeClient(); const { data } = await sb.auth.getSession(); user = data.session?.user || null; } catch (_) { user = null; }
+  }
+  updateTray();
+  if (user) startLoop(); else openLogin();
+  ensurePopup();
+  powerMonitor.on('resume', () => setTimeout(checkDue, 5000));
+  powerMonitor.on('unlock-screen', () => checkDue());
+});
+app.on('second-instance', () => (user ? openList() : openLogin()));
+app.on('window-all-closed', () => { /* tetap jalan di tray */ });

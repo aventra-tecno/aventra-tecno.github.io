@@ -1,0 +1,5 @@
+{
+  "supabaseUrl": "ISI_SUPABASE_URL",
+  "anonKey": "ISI_PUBLISHABLE_KEY",
+  "trayUrl": "https://github.com/aventra-tecno/aventra-tecno.github.io/releases/download/agenda-desktop/Aventra-Agenda-Setup.exe"
+}

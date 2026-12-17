@@ -1,0 +1,39 @@
+# Membangun installer Windows "Aventra Agenda" dari folder agenda-desktop/
+# lalu menaruhnya di Release "agenda-desktop" (tautan unduh tetap sama).
+name: Build Aventra Agenda Desktop
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['agenda-desktop/**', 'agenda/js/schedule.js', '.github/workflows/agenda-desktop.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: agenda-desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Samakan logika jadwal dengan web
+        shell: pwsh
+        run: Copy-Item ..\agenda\js\schedule.js .\schedule.js -Force
+      - run: npm ci --no-audit --no-fund
+      - run: npx electron-builder --win dir --x64 --publish never
+      - name: Buat installer (NSIS)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+          & "C:\Program Files (x86)\NSIS\makensis.exe" installer.nsi
+      - name: Terbitkan ke Release agenda-desktop
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view agenda-desktop 2>$null
+          if ($LASTEXITCODE -ne 0) { gh release create agenda-desktop --title "Aventra Agenda untuk Windows" --notes "Installer aplikasi tray Aventra Agenda. Unduh Aventra-Agenda-Setup.exe lalu jalankan." }
+          gh release upload agenda-desktop dist/Aventra-Agenda-Setup.exe --clobber
