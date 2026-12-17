@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stok Gudang · Aventra Tools</title>
+<meta name="description" content="Aplikasi gudang untuk toko online marketplace: setiap barang di-scan dari supplier sampai dikirim, stok & rak rapi, kecurangan ketahuan, laba bersih jelas.">
+<meta name="theme-color" content="#1B2A7A">
+<link rel="icon" href="img/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;color:#141B33;background:#F4F5FA;-webkit-font-smoothing:antialiased;line-height:1.55}
+a{color:inherit}
+.wrap{width:100%;max-width:1120px;margin:0 auto;padding:0 20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 20px;border-radius:14px;font-weight:700;font-size:15px;text-decoration:none;border:1.5px solid transparent;transition:transform .15s,background .15s;cursor:pointer}
+.btn:active{transform:scale(.98)}
+.btn.kuning{background:#F2B01E;color:#2A1E00}
+.btn.kuning:hover{background:#FFC23A}
+.btn.garis{border-color:rgba(255,255,255,.35);color:#fff}
+.btn.garis:hover{background:rgba(255,255,255,.08)}
+.btn.biru{background:#26348B;color:#fff}
+.btn.wa{background:#25D366;color:#04301F}
+.btn svg{width:18px;height:18px}
+/* hero */
+.hero{position:relative;overflow:hidden;color:#fff;background:radial-gradient(900px 500px at 85% 0%,rgba(242,176,30,.18),transparent 60%),linear-gradient(150deg,#2A3A9E,#151F63 70%,#0F1749)}
+.hero::before,.hero::after{content:'';position:absolute;border-radius:50%;background:rgba(255,255,255,.05);pointer-events:none}
+.hero::before{width:520px;height:520px;right:-160px;top:-180px}
+.hero::after{width:300px;height:300px;left:-120px;bottom:-140px}
+.nav{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0}
+.nav a.back{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;text-decoration:none;color:rgba(255,255,255,.8)}
+.nav a.back svg{width:16px;height:16px}
+.nav .masuk{font-size:14px;font-weight:700;text-decoration:none;padding:9px 16px;border-radius:12px;background:rgba(255,255,255,.12)}
+.hero-in{position:relative;z-index:2;display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding:30px 0 70px}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.brand img{width:48px;height:48px;border-radius:14px;box-shadow:0 8px 20px rgba(0,0,0,.25)}
+.brand b{font-size:18px}
+.brand small{display:block;font-size:12.5px;color:rgba(255,255,255,.65);font-weight:600}
+h1{margin:0 0 16px;font-size:clamp(30px,4.6vw,48px);line-height:1.12;letter-spacing:-.02em;font-weight:800}
+h1 em{font-style:normal;color:#F2B01E}
+.lead{margin:0 0 24px;font-size:17px;color:rgba(255,255,255,.82);max-width:560px}
+.cocok{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 26px;padding:0;list-style:none}
+.cocok li{font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16)}
+.cta{display:flex;flex-wrap:wrap;gap:10px}
+.hp{justify-self:center;position:relative;width:min(320px,80vw);aspect-ratio:720/1600;border-radius:42px;padding:10px;background:#0B0F2A;box-shadow:0 40px 80px rgba(0,0,0,.45),0 0 0 2px rgba(255,255,255,.08) inset}
+.hp video{width:100%;height:100%;object-fit:cover;border-radius:33px;display:block;background:#1B2A7A}
+.hp-lbl{position:absolute;left:50%;bottom:-38px;transform:translateX(-50%);white-space:nowrap;font-size:12.5px;color:rgba(255,255,255,.65);display:flex;gap:6px;align-items:center}
+.hp-lbl i{width:8px;height:8px;border-radius:50%;background:#F2B01E;animation:k 1.6s infinite}
+@keyframes k{50%{opacity:.3}}
+/* section */
+section{padding:70px 0}
+.judul{max-width:720px;margin:0 auto 36px;text-align:center}
+.judul small{display:inline-block;font-size:12.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#C48A00;margin-bottom:10px}
+.judul h2{margin:0 0 10px;font-size:clamp(24px,3.4vw,34px);line-height:1.2;letter-spacing:-.015em}
+.judul p{margin:0;color:#59607A;font-size:16px}
+.masalah{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.ms{background:#fff;border-radius:20px;padding:22px;border:1px solid #E4E7F2}
+.ms .ik{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;margin-bottom:14px}
+.ms .ik svg{width:22px;height:22px}
+.ms h3{margin:0 0 6px;font-size:16.5px}
+.ms p{margin:0;font-size:14.5px;color:#59607A}
+.ik.m{background:#FDE8E4;color:#B3261E}.ik.k{background:#FFF3D6;color:#A86E00}.ik.b{background:#E7EAFB;color:#26348B}.ik.h{background:#E2F6EA;color:#137A3D}
+/* alur */
+.alur{background:#fff;border-top:1px solid #E4E7F2;border-bottom:1px solid #E4E7F2}
+.langkah{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;counter-reset:l}
+.lk{position:relative;text-align:center;padding:18px 10px;border-radius:18px;background:#F4F5FA}
+.lk::before{counter-increment:l;content:counter(l);display:grid;place-items:center;width:30px;height:30px;margin:0 auto 10px;border-radius:50%;background:#26348B;color:#fff;font-weight:800;font-size:14px}
+.lk b{display:block;font-size:14px;margin-bottom:4px}
+.lk span{font-size:12.5px;color:#59607A;line-height:1.4;display:block}
+.alur-note{margin:22px auto 0;max-width:720px;text-align:center;font-size:14.5px;color:#59607A}
+.alur-note b{color:#141B33}
+/* fitur */
+.fitur{display:grid;gap:56px}
+.ft{display:grid;grid-template-columns:300px 1fr;gap:44px;align-items:center}
+.ft:nth-child(even){grid-template-columns:1fr 300px}
+.ft:nth-child(even) .shot{order:2}
+.shot{position:relative;border-radius:30px;padding:8px;background:#0B0F2A;box-shadow:0 26px 50px rgba(20,27,51,.22)}
+.shot img{display:block;width:100%;border-radius:23px;aspect-ratio:412/915;object-fit:cover;object-position:top;background:#E7EAFB}
+.ft-isi small{font-size:12.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#C48A00}
+.ft-isi h3{margin:6px 0 10px;font-size:clamp(21px,2.6vw,27px);line-height:1.25;letter-spacing:-.01em}
+.ft-isi p{margin:0 0 14px;color:#4A5170;font-size:15.5px}
+.ft-isi ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.ft-isi li{position:relative;padding-left:28px;font-size:14.5px;color:#2B3352}
+.ft-isi li::before{content:'';position:absolute;left:0;top:2px;width:18px;height:18px;border-radius:50%;background:#E2F6EA url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23137A3D' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E") center/11px no-repeat}
+/* desktop */
+.lebar{background:linear-gradient(180deg,#F4F5FA,#E9ECF7)}
+.laptop{max-width:980px;margin:0 auto;border-radius:18px;padding:10px;background:#0B0F2A;box-shadow:0 30px 70px rgba(20,27,51,.25)}
+.laptop img{display:block;width:100%;border-radius:10px}
+/* manfaat */
+.angka{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.ag{background:#fff;border:1px solid #E4E7F2;border-radius:18px;padding:20px}
+.ag b{display:block;font-size:17px;margin-bottom:4px}
+.ag span{font-size:14px;color:#59607A}
+/* akhir */
+.akhir{color:#fff;text-align:center;background:linear-gradient(150deg,#2A3A9E,#151F63)}
+.akhir h2{margin:0 0 10px;font-size:clamp(24px,3.4vw,34px)}
+.akhir p{margin:0 auto 24px;max-width:580px;color:rgba(255,255,255,.78)}
+.akhir .cta{justify-content:center}
+footer{padding:22px 0 calc(22px + env(safe-area-inset-bottom));font-size:12.5px;color:#7A8099;text-align:center}
+footer a{color:#26348B;font-weight:600}
+.muncul{opacity:0;transform:translateY(18px);transition:opacity .6s,transform .6s}
+.muncul.on{opacity:1;transform:none}
+@media (max-width:900px){
+  .hero-in{grid-template-columns:1fr;gap:56px;padding:16px 0 80px;text-align:left}
+  .masalah{grid-template-columns:1fr}
+  .langkah{grid-template-columns:repeat(2,1fr)}
+  .ft,.ft:nth-child(even){grid-template-columns:1fr;gap:22px}
+  .ft:nth-child(even) .shot{order:0}
+  .shot{width:min(280px,76vw);justify-self:center}
+  .angka{grid-template-columns:1fr 1fr}
+  section{padding:56px 0}
+}
+@media (prefers-reduced-motion:reduce){.muncul{opacity:1;transform:none;transition:none}.hp-lbl i{animation:none}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <nav class="nav">
+      <a class="back" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Aventra Tools</a>
+      <a class="masuk" href="/app/sp/">Masuk</a>
+    </nav>
+    <div class="hero-in">
+      <div>
+        <div class="brand"><img src="img/icon.png" alt=""><div><b>Stok Gudang</b><small>Aplikasi gudang untuk toko online</small></div></div>
+        <h1>Jualan di marketplace lancar, <em>gudang tetap terkendali.</em></h1>
+        <p class="lead">Setiap barang di-scan dari supplier, ke rak, diambil, dipacking, sampai retur. Stok selalu cocok, kecurangan langsung ketahuan, dan laba bersih terlihat tiap hari dari HP.</p>
+        <ul class="cocok"><li>Toko Shopee &amp; TikTok Shop</li><li>Banyak toko, satu gudang</li><li>Beli dari supplier / pabrik</li><li>Punya tim gudang</li></ul>
+        <div class="cta">
+          <a class="btn kuning" href="#fitur">Lihat semua fitur</a>
+          <a class="btn garis" id="waTop" href="#" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.8-1.1-4.6-4-4.8-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg>Tanya via WhatsApp</a>
+        </div>
+      </div>
+      <div class="hp">
+        <video src="img/stok-gudang.mp4" poster="img/poster.webp" autoplay muted loop playsinline preload="metadata" controls aria-label="Video tur aplikasi Stok Gudang"></video>
+        <div class="hp-lbl"><i></i>Tur aplikasi · ±1 menit</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="judul muncul"><small>Masalah yang diselesaikan</small><h2>Toko online makin ramai, gudang makin susah diawasi</h2><p>Kalau masih mengandalkan catatan manual dan kepercayaan, kebocoran kecil terjadi setiap hari tanpa terasa.</p></div>
+    <div class="masalah">
+      <div class="ms muncul"><div class="ik m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="M12 8v4M12 16h.01"/></svg></div><h3>Barang hilang, tidak tahu siapa</h3><p>Stok di catatan tidak sama dengan di rak. Paket dikirim kurang, retur tidak kembali, barang supplier kurang saat diterima.</p></div>
+      <div class="ms muncul"><div class="ik k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/></svg></div><h3>Salah kirim &amp; barang susah dicari</h3><p>Picker bingung barang ada di rak mana, packing salah isi, pelanggan komplain, rating toko turun.</p></div>
+      <div class="ms muncul"><div class="ik b"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg></div><h3>Omzet besar, laba tidak jelas</h3><p>Potongan marketplace, modal, retur, gaji dan operasional bercampur. Akhir bulan baru tahu, ternyata untungnya tipis.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alur">
+  <div class="wrap">
+    <div class="judul muncul"><small>Cara kerjanya</small><h2>Semua langkah gudang lewat scan</h2><p>Setiap pegawai punya akun dan menu sesuai jabatannya. Stok hanya berubah kalau ada scan, jadi setiap selisih punya jejak.</p></div>
+    <div class="langkah muncul">
+      <div class="lk"><b>Pesanan masuk</b><span>Upload file Shopee atau catat dengan scan</span></div>
+      <div class="lk"><b>Cek rak</b><span>Sistem tahu barang ada di rak atau perlu beli</span></div>
+      <div class="lk"><b>Beli supplier</b><span>PO + tugas sopir, terima barang di-scan</span></div>
+      <div class="lk"><b>Ambil &amp; packing</b><span>Scan rak, scan resi, scan barang, foto paket</span></div>
+      <div class="lk"><b>Kirim &amp; lunas</b><span>Dana cair dicocokkan otomatis per resi</span></div>
+      <div class="lk"><b>Retur &amp; opname</b><span>Retur di-scan balik, stok dihitung ulang</span></div>
+    </div>
+    <p class="alur-note muncul">Kalau ada langkah yang dilewati atau angka tidak cocok, sistem mencatatnya di menu <b>Kecurangan &amp; masalah</b> lengkap dengan bukti, pegawai terkait, dan nilai rupiahnya.</p>
+  </div>
+</section>
+
+<section id="fitur">
+  <div class="wrap">
+    <div class="judul muncul"><small>Fitur utama</small><h2>Isi aplikasinya</h2><p>Tampilan asli aplikasi dengan data contoh. Bisa dipakai dari HP maupun laptop.</p></div>
+    <div class="fitur">
+      <div class="ft muncul"><div class="shot"><img src="img/01-dashboard.webp" alt="Dashboard owner" loading="lazy"></div><div class="ft-isi"><small>Dashboard owner</small><h3>Laba bersih hari ini, langsung terlihat</h3><p>Pemilik cukup buka HP untuk tahu kondisi usaha, tanpa menunggu laporan admin.</p><ul><li>Omzet, omzet yang sudah cair, profit kotor &amp; laba bersih</li><li>Rincian dari omzet sampai laba: potongan marketplace, modal, packing, rugi, gaji, operasional</li><li>Pilih periode &amp; bandingkan dengan periode sebelumnya</li></ul></div></div>
+      <div class="ft muncul"><div class="shot"><img src="img/07-masalah.webp" alt="Kecurangan dan masalah" loading="lazy"></div><div class="ft-isi"><small>Anti kecurangan</small><h3>Kecurangan &amp; kesalahan tercatat otomatis</h3><p>Sistem membandingkan setiap scan dengan alur yang seharusnya, lalu memberi tahu owner.</p><ul><li>Packing tanpa scan barang, barang supplier kurang, selisih opname, retur tidak kembali</li><li>Ada bukti dari sistem, pegawai terkait &amp; nilai kerugian</li><li>Tingkat tinggi, sedang &amp; info, bisa ditandai sudah ditangani</li></ul></div></div>
+      <div class="ft muncul"><div class="shot"><img src="img/03-pesanan.webp" alt="Pesanan marketplace" loading="lazy"></div><div class="ft-isi"><small>Pesanan</small><h3>Semua pesanan dari banyak toko dalam satu daftar</h3><p>Pesanan masuk lewat upload file Shopee Seller Center atau dicatat dengan scan resi.</p><ul><li>Status tiap resi: siap diambil, menunggu barang supplier, siap packing, dikirim, cancel, retur</li><li>Label toko, barang, total jual &amp; status lunas</li><li>Cari cepat dengan scan resi</li></ul></div></div>
+      <div class="ft muncul"><div class="shot"><img src="img/04-packing.webp" alt="Packing dengan scan" loading="lazy"></div><div class="ft-isi"><small>Packing</small><h3>Packing tidak bisa salah isi</h3><p>Pegawai packing scan resi, lalu scan setiap barang. Barang yang salah langsung ditolak dengan bunyi.</p><ul><li>Bisa pakai kamera HP atau scanner barcode</li><li>Foto paket sebagai bukti kalau ada komplain</li><li>Pesanan yang sudah dibatalkan langsung diperingatkan supaya tidak terkirim</li></ul></div></div>
+      <div class="ft muncul"><div class="shot"><img src="img/05-stok.webp" alt="Stok dan rak" loading="lazy"></div><div class="ft-isi"><small>Stok &amp; rak</small><h3>Tahu persis barang ada di rak mana</h3><p>Setiap barang punya lokasi rak, stok, dan riwayat keluar-masuk.</p><ul><li>Nilai stok (modal), stok menipis &amp; barang habis</li><li>Stok opname per rak dengan scan, label rak siap cetak</li><li>Barang rusak dari retur masuk karantina, tidak tercampur</li></ul></div></div>
+      <div class="ft muncul"><div class="shot"><img src="img/06-beli.webp" alt="Pembelian ke supplier" loading="lazy"></div><div class="ft-isi"><small>Beli ke supplier</small><h3>Belanja ke supplier terkontrol sampai barang diterima</h3><p>Barang yang perlu dibeli disusun dari pesanan yang stoknya kosong, lalu jadi PO dan tugas sopir.</p><ul><li>Sopir mendapat tugas ambil barang di HP</li><li>Barang diterima di-scan, kekurangan langsung tercatat</li><li>Harga beli dari pricelist supplier untuk menghitung modal</li></ul></div></div>
+      <div class="ft muncul"><div class="shot"><img src="img/02-moving.webp" alt="Fast dan slow moving" loading="lazy"></div><div class="ft-isi"><small>Fast &amp; slow moving</small><h3>Tahu barang laris dan stok yang tertahan</h3><p>Bantu memutuskan barang mana yang perlu ditambah stoknya dan mana yang perlu dihabiskan.</p><ul><li>Peringkat barang paling laku berdasarkan transaksi atau omzet</li><li>Nilai stok yang tidak laku &amp; kapan terakhir terjual</li><li>Kriteria bisa diatur sendiri</li></ul></div></div>
+      <div class="ft muncul"><div class="shot"><img src="img/08-laba.webp" alt="Laba per barang" loading="lazy"></div><div class="ft-isi"><small>Laba per barang</small><h3>Untung tiap barang, bukan hanya total</h3><p>Dana marketplace dibagi ke setiap barang dalam satu resi, lalu dikurangi harga beli.</p><ul><li>Urutkan: laba terbesar, margin tipis, rugi, paling laku, sering retur</li><li>Rincian per pesanan untuk setiap barang</li><li>Unduh ke Excel</li></ul></div></div>
+      <div class="ft muncul"><div class="shot"><img src="img/09-kinerja.webp" alt="Kinerja pegawai" loading="lazy"></div><div class="ft-isi"><small>Kinerja pegawai</small><h3>Bonus pegawai berdasarkan data, bukan perasaan</h3><p>Jumlah kerja dan kesalahan setiap pegawai dihitung otomatis dari scan, absen, QC dan komplain.</p><ul><li>Peringkat nilai: poin kerja dikurangi poin kesalahan</li><li>Kehadiran, keterlambatan, kecepatan packing</li><li>Absen dengan foto &amp; lokasi</li></ul></div></div>
+      <div class="ft muncul"><div class="shot"><img src="img/10-gaji.webp" alt="Gaji dan operasional" loading="lazy"></div><div class="ft-isi"><small>Gaji &amp; operasional</small><h3>Gaji dan biaya ikut masuk ke laba harian</h3><p>Gaji dihitung dari absen, ditambah bonus dan potongan, lalu dibagi per hari supaya laba bersih akurat.</p><ul><li>Slip gaji &amp; tanda sudah dibayar</li><li>Catat biaya operasional (listrik, sewa, dll.)</li><li>Rekap absensi per bulan</li></ul></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="lebar">
+  <div class="wrap">
+    <div class="judul muncul"><small>Di laptop</small><h2>Tampilan lengkap untuk kantor</h2><p>Satu akun bisa dibuka di HP pegawai gudang dan di laptop admin atau owner.</p></div>
+    <div class="laptop muncul"><img src="img/d-dashboard.webp" alt="Dashboard Stok Gudang di laptop" loading="lazy"></div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="judul muncul"><small>Manfaat</small><h2>Yang Anda dapat</h2></div>
+    <div class="angka">
+      <div class="ag muncul"><b>Stok cocok dengan rak</b><span>Setiap perubahan stok punya jejak scan dan nama pegawai.</span></div>
+      <div class="ag muncul"><b>Kebocoran ketahuan cepat</b><span>Masalah muncul di HP owner di hari yang sama, bukan saat opname.</span></div>
+      <div class="ag muncul"><b>Salah kirim berkurang</b><span>Packing wajib scan barang dan foto paket.</span></div>
+      <div class="ag muncul"><b>Keputusan berdasarkan angka</b><span>Laba per barang, fast &amp; slow moving, kinerja pegawai.</span></div>
+      <div class="ag muncul"><b>Tim punya menu sendiri</b><span>Admin, kepala gudang, picker, packing, sopir, QC, CS.</span></div>
+      <div class="ag muncul"><b>Notifikasi &amp; laporan</b><span>Notifikasi di HP dan laporan rutin ke Telegram.</span></div>
+      <div class="ag muncul"><b>Dipasang seperti aplikasi</b><span>Bisa diinstal di HP Android dan dibuka di laptop.</span></div>
+      <div class="ag muncul"><b>Menu tambahan sesuai kebutuhan</b><span>Kas, pajak UMKM, katalog grosir, multi gudang, komplain.</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="akhir">
+  <div class="wrap">
+    <h2>Ingin gudang Anda seperti ini?</h2>
+    <p>Ceritakan usaha Anda, kami bantu lihat apakah Stok Gudang cocok dan bagaimana cara memulainya.</p>
+    <div class="cta">
+      <a class="btn wa" id="waBawah" href="#" hidden>Tanya via WhatsApp</a>
+      <a class="btn kuning" href="/app/sp/">Sudah punya akun? Masuk</a>
+    </div>
+  </div>
+</section>
+
+<footer>© <span id="thn">2026</span> Aventra · PT. Klinhome Indonesia · <a href="/">Tools lainnya</a></footer>
+
+<script>
+document.getElementById('thn').textContent = new Date().getFullYear();
+// muncul saat di-scroll
+const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('on'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' }) : null;
+document.querySelectorAll('.muncul').forEach((x) => (io ? io.observe(x) : x.classList.add('on')));
+// nomor WhatsApp diambil dari pengaturan landing Aventra (Super Admin › Landing)
+fetch('https://ydpyiwrznodxskpcwfcr.supabase.co/rest/v1/app_setting?select=nilai&kunci=eq.landing_cfg', { headers: { apikey: 'sb_publishable_UYQMNd2FcKM6teFf_3AVfA_NnyZyJbu', Authorization: 'Bearer sb_publishable_UYQMNd2FcKM6teFf_3AVfA_NnyZyJbu' } })
+  .then((r) => (r.ok ? r.json() : null)).then((r) => {
+    const no = String(r?.[0]?.nilai?.wa_nomor || '').replace(/\D/g, '');
+    if (!no) return;
+    const url = `https://wa.me/${no}?text=${encodeURIComponent('Halo, saya mau tanya tentang aplikasi Stok Gudang')}`;
+    ['waTop', 'waBawah'].forEach((id) => { const a = document.getElementById(id); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.hidden = false; });
+  }).catch(() => {});
+</script>
+</body>
+</html>
