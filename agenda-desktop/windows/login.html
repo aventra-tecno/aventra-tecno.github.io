@@ -1,46 +1,149 @@
 <!DOCTYPE html>
-<html lang="id"><head><meta charset="UTF-8" /><title>Aventra Agenda — Login</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'" />
-<link rel="stylesheet" href="common.css" />
+<html lang="id"><head><meta charset="UTF-8" /><title>Aventra Agenda — Masuk</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:" />
 <style>
-  body { background: radial-gradient(120% 120% at 0% 0%, #272C7A 0%, #14173F 65%); color: #fff; min-height: 100vh; }
-  .logo { font-family: Cambria, Georgia, serif; font-size: 24px; font-weight: 700; letter-spacing: .06em; } .logo span { color: #D4B57A; }
-  .by { color: #A9ACD6; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; margin: 2px 0 18px; }
-  p { color: #C9CBEA; font-size: 13.5px; } label { color: #C9CBEA; }
-  input { border: 0; color: #14173F; }
-  summary { color: #A9ACD6; } a { color: #D4B57A; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: transparent; font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: #14173F; overflow: hidden; user-select: none; }
+  .win { position: absolute; inset: 10px; display: grid; grid-template-columns: 46% 54%; border-radius: 18px; overflow: hidden; background: #fff;
+    box-shadow: 0 18px 50px rgba(20,23,63,.35), 0 0 0 1px rgba(20,23,63,.08); -webkit-app-region: drag;
+    animation: winIn .35s cubic-bezier(.2,.8,.2,1); }
+  @keyframes winIn { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+  input, button, a, label.chk, .no-drag { -webkit-app-region: no-drag; }
+
+  /* sisi kiri */
+  .side { position: relative; padding: 38px 36px; color: #fff; overflow: hidden;
+    background: radial-gradient(120% 120% at 0% 0%, #2D338A 0%, #1E2266 45%, #14173F 100%); display: flex; flex-direction: column; }
+  .side::before, .side::after { content: ""; position: absolute; border-radius: 50%; background: rgba(212,181,122,.10); }
+  .side::before { width: 320px; height: 320px; right: -120px; top: -90px; }
+  .side::after { width: 220px; height: 220px; left: -80px; bottom: -70px; background: rgba(255,255,255,.05); }
+  .brand { display: flex; align-items: center; gap: 12px; position: relative; z-index: 1; }
+  .bell { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center;
+    background: linear-gradient(145deg, #D4B57A, #B8924A); box-shadow: 0 8px 20px rgba(184,146,74,.45); }
+  .bell svg { width: 24px; height: 24px; animation: ring 2.6s ease-in-out 1s infinite; transform-origin: 50% 10%; }
+  @keyframes ring { 0%, 70%, 100% { transform: rotate(0); } 75% { transform: rotate(-14deg); } 82% { transform: rotate(12deg); } 89% { transform: rotate(-6deg); } }
+  .brand b { font-family: Cambria, Georgia, serif; font-size: 21px; letter-spacing: .07em; }
+  .brand b span { color: #D4B57A; }
+  .brand small { display: block; color: #A9ACD6; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; margin-top: 2px; }
+  .side h1 { position: relative; z-index: 1; font-family: Cambria, Georgia, serif; font-weight: 600; font-size: 27px; line-height: 1.28; margin: auto 0 22px; }
+  .side h1 em { font-style: normal; color: #D4B57A; }
+  .feat { position: relative; z-index: 1; display: grid; gap: 12px; margin-bottom: 26px; }
+  .feat div { display: flex; gap: 12px; align-items: center; font-size: 13px; color: #D9DBF3; }
+  .feat i { width: 30px; height: 30px; flex: none; border-radius: 9px; display: grid; place-items: center; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); font-style: normal; font-size: 14px; }
+  .foot { position: relative; z-index: 1; color: #8E92C7; font-size: 11px; }
+
+  /* sisi kanan */
+  .main { position: relative; padding: 30px 46px 26px; display: flex; flex-direction: column; justify-content: center; }
+  .tbar { position: absolute; top: 10px; right: 10px; display: flex; gap: 2px; }
+  .tbar button { width: 34px; height: 30px; border: 0; background: transparent; border-radius: 8px; color: #6E7088; cursor: pointer; font-size: 14px; }
+  .tbar button:hover { background: #F1F2F8; color: #14173F; }
+  .tbar button.x:hover { background: #E81123; color: #fff; }
+  .hi { font-family: Cambria, Georgia, serif; font-size: 26px; font-weight: 600; margin: 0 0 6px; }
+  .sub { color: #6E7088; font-size: 13.5px; margin: 0 0 24px; }
+  .field { position: relative; margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; font-weight: 600; color: #4A4D6A; margin-bottom: 6px; }
+  .field .ic { position: absolute; left: 13px; bottom: 12px; color: #9A9DB5; pointer-events: none; }
+  .field input { width: 100%; height: 46px; border: 1.5px solid #E3E5EF; border-radius: 12px; padding: 0 44px 0 42px; font: inherit; font-size: 14px; color: #14173F; background: #FAFBFE; outline: none; transition: border .15s, box-shadow .15s, background .15s; }
+  .field input:focus { border-color: #B8924A; background: #fff; box-shadow: 0 0 0 4px rgba(212,181,122,.22); }
+  .field .eye { position: absolute; right: 8px; bottom: 7px; width: 32px; height: 32px; border: 0; background: transparent; border-radius: 8px; cursor: pointer; color: #9A9DB5; }
+  .field .eye:hover { background: #F1F2F8; color: #14173F; }
+  .go { width: 100%; height: 48px; margin-top: 8px; border: 0; border-radius: 12px; cursor: pointer; font: inherit; font-weight: 700; font-size: 15px; color: #fff;
+    background: linear-gradient(135deg, #C9A35C, #B8924A); box-shadow: 0 10px 22px rgba(184,146,74,.35); transition: transform .15s, box-shadow .15s, filter .15s;
+    display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .go:hover { transform: translateY(-1px); box-shadow: 0 14px 26px rgba(184,146,74,.42); }
+  .go:active { transform: translateY(0); }
+  .go[disabled] { filter: saturate(.6) brightness(.95); cursor: default; transform: none; }
+  .spin { width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,.45); border-top-color: #fff; animation: sp .8s linear infinite; display: none; }
+  .go.busy .spin { display: block; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .err { display: none; margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #FBE6E4; color: #A33F39; font-size: 12.5px; line-height: 1.4; }
+  .err.show { display: block; animation: shake .35s; }
+  @keyframes shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+  .links { display: flex; justify-content: space-between; margin-top: 16px; font-size: 12.5px; }
+  .links a { color: #1E2266; text-decoration: none; cursor: pointer; font-weight: 600; }
+  .links a:hover { color: #B8924A; }
+  .adv { margin-top: 14px; font-size: 12px; color: #9A9DB5; }
+  .adv a { color: #9A9DB5; cursor: pointer; text-decoration: none; }
+  .adv input { margin-top: 6px; width: 100%; height: 36px; border: 1px solid #E3E5EF; border-radius: 9px; padding: 0 10px; font: inherit; font-size: 12.5px; display: none; }
+  .adv.open input { display: block; }
+
+  /* berhasil */
+  .ok { position: absolute; inset: 0; background: #fff; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 30px; }
+  .ok.show { display: flex; animation: winIn .3s ease-out; }
+  .ok .cek { width: 74px; height: 74px; border-radius: 50%; background: #E3F3EA; display: grid; place-items: center; margin-bottom: 18px; }
+  .ok .cek svg { width: 38px; height: 38px; stroke: #2E7D57; stroke-width: 3; fill: none; stroke-dasharray: 40; stroke-dashoffset: 40; animation: draw .5s .15s ease-out forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .ok h2 { font-family: Cambria, Georgia, serif; font-size: 24px; margin: 0 0 6px; }
+  .ok p { color: #6E7088; font-size: 13.5px; margin: 0; max-width: 300px; }
 </style></head>
-<body><div class="wrap" style="padding:30px 28px">
-  <div class="logo">AVENTRA <span>AGENDA</span></div>
-  <div class="by">untuk Windows</div>
-  <p>Masuk dengan akun yang sama seperti di web. Setelah itu aplikasi berjalan diam-diam di ikon pojok kanan bawah dan memunculkan pengingat divisi Anda.</p>
-  <form id="f">
-    <label>EMAIL</label><input id="email" type="email" autocomplete="email" />
-    <label>PASSWORD</label><input id="password" type="password" autocomplete="current-password" />
-    <button class="btn gold block" type="submit" id="go">Masuk</button>
-    <button class="btn block" type="button" id="logout" style="display:none">Keluar akun</button>
-    <p id="msg" class="msg"></p>
-    <p class="small">Belum punya password? Buka web Aventra Agenda, pilih <b>Belum punya password? Buat akun</b>.</p>
-    <details><summary>Pengaturan lanjutan</summary>
-      <label>ALAMAT WEB AVENTRA AGENDA</label><input id="agendaUrl" placeholder="https://app.aventra.id/agenda/" />
-    </details>
-  </form>
+<body>
+<div class="win">
+  <aside class="side">
+    <div class="brand">
+      <div class="bell"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></div>
+      <div><b>AVENTRA <span>AGENDA</span></b><small>untuk Windows</small></div>
+    </div>
+    <h1>Rapat dan program kerja tim, <em>muncul tepat waktu</em> di pojok layar.</h1>
+    <div class="feat">
+      <div><i>⏰</i>Popup otomatis untuk divisi Anda dan semua tim</div>
+      <div><i>✎</i>Tambah & ubah pengingat langsung dari ikon tray</div>
+      <div><i>☁</i>Tersambung dengan web &amp; HP secara langsung</div>
+    </div>
+    <div class="foot">by Aventra · PT. Klinhome Indonesia</div>
+  </aside>
+
+  <main class="main">
+    <div class="tbar"><button title="Kecilkan" id="min">—</button><button class="x" title="Tutup" id="close">✕</button></div>
+    <h2 class="hi">Selamat datang 👋</h2>
+    <p class="sub">Masuk dengan akun Aventra Agenda yang sama seperti di web.</p>
+    <form id="f" autocomplete="on">
+      <div class="field"><label for="email">Email</label>
+        <svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+        <input id="email" type="email" placeholder="nama@perusahaan.co.id" autocomplete="email" /></div>
+      <div class="field"><label for="password">Password</label>
+        <svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        <input id="password" type="password" placeholder="••••••••" autocomplete="current-password" />
+        <button type="button" class="eye" id="eye" title="Lihat password"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+      <button class="go" type="submit" id="go"><span class="spin"></span><span id="golbl">Masuk</span></button>
+      <div class="err" id="err"></div>
+      <div class="links"><a id="daftar">Belum punya password?</a><a id="lupa">Lupa password</a></div>
+      <div class="adv" id="adv"><a id="advbtn">⚙ Alamat server</a><input id="agendaUrl" placeholder="https://app.aventra.id/agenda/" /></div>
+    </form>
+    <div class="ok" id="ok">
+      <div class="cek"><svg viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7"/></svg></div>
+      <h2 id="okh">Berhasil masuk</h2>
+      <p>Aventra Agenda berjalan di ikon pojok kanan bawah. Pengingat divisi Anda akan muncul otomatis.</p>
+    </div>
+  </main>
 </div>
 <script>
   const $ = (s) => document.querySelector(s);
+  let agendaUrl = '';
   (async () => {
     const d = await api.invoke('login:get');
-    $('#agendaUrl').value = d.agendaUrl || '';
+    agendaUrl = d.agendaUrl || '';
+    $('#agendaUrl').value = agendaUrl;
     $('#email').value = d.email || '';
-    if (d.loggedIn) { $('#logout').style.display = ''; $('#msg').className = 'msg ok'; $('#msg').textContent = 'Sedang masuk sebagai ' + d.email; }
+    setTimeout(() => (d.email ? $('#password') : $('#email')).focus(), 80);
   })();
-  $('#f').onsubmit = async (e) => {
-    e.preventDefault();
-    const m = $('#msg'); m.className = 'msg'; m.textContent = 'Memproses…';
-    const r = await api.invoke('login:submit', { agendaUrl: $('#agendaUrl').value, email: $('#email').value, password: $('#password').value });
-    m.className = 'msg ' + (r.ok ? 'ok' : 'err');
-    m.textContent = r.ok ? '✔ Berhasil. Pengingat aktif di pojok kanan bawah.' : r.msg;
+  $('#min').onclick = () => api.invoke('login:min');
+  $('#close').onclick = () => api.invoke('login:close');
+  $('#eye').onclick = () => { const p = $('#password'); p.type = p.type === 'password' ? 'text' : 'password'; p.focus(); };
+  $('#advbtn').onclick = () => $('#adv').classList.toggle('open');
+  const web = () => ($('#agendaUrl').value.trim() || agendaUrl || 'https://app.aventra.id/agenda/');
+  $('#daftar').onclick = () => api.invoke('popup:open', web());
+  $('#lupa').onclick = () => api.invoke('popup:open', web());
+  function showErr(t) { const e = $('#err'); e.classList.remove('show'); void e.offsetWidth; e.textContent = t; e.classList.add('show'); }
+  $('#f').onsubmit = async (ev) => {
+    ev.preventDefault();
+    const em = $('#email').value.trim(), pw = $('#password').value;
+    if (!em) { showErr('Isi email dulu.'); $('#email').focus(); return; }
+    if (!pw) { showErr('Isi password dulu.'); $('#password').focus(); return; }
+    const b = $('#go'); b.disabled = true; b.classList.add('busy'); $('#golbl').textContent = 'Memeriksa…'; $('#err').classList.remove('show');
+    const r = await api.invoke('login:submit', { agendaUrl: $('#agendaUrl').value, email: em, password: pw });
+    b.disabled = false; b.classList.remove('busy'); $('#golbl').textContent = 'Masuk';
+    if (!r.ok) { showErr(r.msg); return; }
+    $('#okh').textContent = 'Halo, ' + String(r.nama || em).split(' ')[0] + '!';
+    $('#f').style.visibility = 'hidden'; $('#ok').classList.add('show');
   };
-  $('#logout').onclick = async () => { await api.invoke('login:logout'); location.reload(); };
 </script>
 </body></html>

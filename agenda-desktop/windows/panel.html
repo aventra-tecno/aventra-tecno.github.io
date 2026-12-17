@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8" /><title>Pengingat saya</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; style-src 'self' file: 'unsafe-inline'; script-src 'self' file: 'unsafe-inline'" />
+<link rel="stylesheet" href="panel.css" />
+</head>
+<body>
+<div class="panel" id="panel">
+  <!-- ===== DAFTAR ===== -->
+  <section class="view on" id="v-list">
+    <header class="hd">
+      <div class="hd-row">
+        <div>
+          <div class="hd-title">Pengingat saya</div>
+          <div class="hd-date" id="today"></div>
+        </div>
+        <div class="hd-acts">
+          <button class="ib" id="btnRefresh" title="Muat ulang"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+          <button class="avatar" id="btnMe" title="Akun saya"><span id="avatarTxt">?</span></button>
+          <button class="ib" id="btnClose" title="Tutup (Esc)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+      </div>
+      <div class="stats" id="stats"></div>
+      <div class="chips" id="filters"></div>
+    </header>
+    <div class="body" id="list"><div class="empty"><div class="spinner"></div></div></div>
+    <footer class="ft"><button class="primary" id="btnAdd"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Tambah pengingat</button></footer>
+  </section>
+
+  <!-- ===== FORMULIR ===== -->
+  <section class="view" id="v-form">
+    <header class="hd slim">
+      <button class="ib back" id="formBack" title="Kembali"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <div class="hd-title" id="formTitle">Pengingat baru</div>
+    </header>
+    <div class="body form" id="form"></div>
+    <footer class="ft two" id="formFt"></footer>
+  </section>
+
+  <!-- ===== AKUN ===== -->
+  <section class="view" id="v-me">
+    <header class="hd slim">
+      <button class="ib back" id="meBack" title="Kembali"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <div class="hd-title">Akun saya</div>
+    </header>
+    <div class="body" id="me"></div>
+  </section>
+
+  <!-- ===== DETAIL (hanya baca) ===== -->
+  <section class="view" id="v-detail">
+    <header class="hd slim">
+      <button class="ib back" id="detBack" title="Kembali"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <div class="hd-title">Detail pengingat</div>
+    </header>
+    <div class="body" id="detail"></div>
+  </section>
+
+  <div class="confirm" id="confirm"><div class="cbox"><p id="confirmMsg"></p><div class="cacts"><button class="ghost" id="confirmNo">Batal</button><button class="danger" id="confirmYes">Hapus</button></div></div></div>
+  <div class="toast" id="toast"></div>
+</div>
+<script src="../schedule.js"></script>
+<script src="panel.js"></script>
+</body></html>

@@ -6,7 +6,8 @@ Pendamping web **Aventra Agenda** (https://app.aventra.id/agenda/). Setelah dipa
 - Alamat Supabase diambil otomatis dari `https://app.aventra.id/agenda/config.json`, jadi installer tidak perlu dibangun ulang bila database berubah.
 - Popup: **Selesai** atau **Tunda** 10 menit / 30 menit / 1 jam. Bunyi diulang tiap menit (maksimal 4 kali).
 - Jika PC mati saat jadwal tiba, popup tetap muncul begitu PC menyala (maksimal 12 jam terlambat).
-- Menu klik kanan ikon: lihat pengingat saya, buka web (tambah/ubah), cek sekarang, uji popup, jeda, autostart, ganti akun, keluar.
+- **Klik ikon tray** → panel *Pengingat saya* muncul di sisi kanan layar (penuh atas–bawah): daftar per Hari ini / Besok / 7 hari, tambah & ubah pengingat langsung di panel, dan ikon akun (nama, peran, divisi).
+- Menu klik kanan ikon: pengingat saya, tambah pengingat, web lengkap, cek sekarang, uji popup, jeda, autostart, ganti akun, keluar.
 
 ## Build
 Otomatis: setiap ada perubahan di folder `agenda-desktop/`, workflow **Build Aventra Agenda Desktop** membangun installer di Windows lalu menaruhnya di Release `agenda-desktop`:

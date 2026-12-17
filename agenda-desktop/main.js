@@ -60,7 +60,8 @@ const fileStorage = {
 
 /* ---------------- state ---------------- */
 let sb = null, user = null, orgs = [];
-let tray = null, loginWin = null, listWin = null, webWin = null, popupWin = null, loopTimer = null;
+let tray = null, loginWin = null, panelWin = null, webWin = null, popupWin = null, loopTimer = null;
+let panelHiddenAt = 0;
 let reminders = [], states = {}, lastCheck = null, lastError = null;
 const queue = [];
 let current = null;
@@ -114,8 +115,9 @@ function updateTray() {
     { label: nx && user ? `Berikutnya: ${nx.r.title} · ${Sched.fmtDate(nx.t)}`.slice(0, 90) : 'Tidak ada jadwal berikutnya', enabled: false },
     { label: lastError ? `⚠ ${lastError}`.slice(0, 90) : (lastCheck ? `Cek terakhir ${lastCheck.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}` : 'Belum cek'), enabled: false },
     { type: 'separator' },
-    { label: 'Lihat pengingat saya', click: openList, enabled: !!user },
-    { label: 'Buka Aventra Agenda (tambah / ubah)…', click: openWeb },
+    { label: 'Pengingat saya', click: () => showPanel(), enabled: !!user },
+    { label: 'Tambah pengingat…', click: () => showPanel('tambah'), enabled: !!user },
+    { label: 'Buka web Aventra Agenda (lengkap)…', click: openWeb },
     { label: 'Cek sekarang', click: () => checkDue(), enabled: !!user },
     { label: 'Uji popup', click: testPopup },
     { type: 'separator' },
@@ -128,7 +130,12 @@ function updateTray() {
 }
 function createTray() {
   tray = new Tray(trayIcon());
-  tray.on('click', () => (user ? openList() : openLogin()));
+  tray.on('click', () => {
+    if (!user) return openLogin();
+    if (panelWin && panelWin.isVisible()) return hidePanel();
+    if (Date.now() - panelHiddenAt < 300) return; // klik ikon yang baru saja menutup panel
+    showPanel();
+  });
   updateTray();
 }
 
@@ -142,19 +149,52 @@ function baseWin(opts) {
 }
 function openLogin() {
   if (loginWin) { loginWin.show(); loginWin.focus(); return; }
-  loginWin = baseWin({ width: 440, height: 640, resizable: false, title: 'Aventra Agenda — Login', backgroundColor: '#14173F' });
+  loginWin = new BrowserWindow({
+    width: 860, height: 560, resizable: false, maximizable: false, frame: false, transparent: true, show: false,
+    title: 'Aventra Agenda — Masuk', icon: asset('icon.png'), center: true,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
+  });
   loginWin.loadFile(win('login.html'));
   loginWin.once('ready-to-show', () => loginWin.show());
   loginWin.on('closed', () => { loginWin = null; });
 }
-function openList() {
-  if (!user) return openLogin();
-  if (listWin) { listWin.show(); listWin.focus(); listWin.webContents.send('list:refresh'); return; }
-  listWin = baseWin({ width: 500, height: 660, title: 'Pengingat saya — Aventra Agenda' });
-  listWin.loadFile(win('list.html'));
-  listWin.once('ready-to-show', () => listWin.show());
-  listWin.on('closed', () => { listWin = null; });
+
+/* ---------------- panel samping kanan (penuh atas-bawah) ---------------- */
+const PANEL_W = 400;
+function panelBounds() {
+  const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const wa = d.workArea;
+  return { x: wa.x + wa.width - PANEL_W, y: wa.y, width: PANEL_W, height: wa.height };
 }
+function ensurePanel() {
+  if (panelWin && !panelWin.isDestroyed()) return panelWin;
+  panelWin = new BrowserWindow({
+    ...panelBounds(), frame: false, resizable: false, movable: false, minimizable: false, maximizable: false,
+    skipTaskbar: true, alwaysOnTop: true, show: false, transparent: true, hasShadow: false,
+    title: 'Pengingat saya', icon: asset('icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
+  });
+  panelWin.loadFile(win('panel.html'));
+  panelWin.on('blur', () => { if (!panelWin.webContents.isDevToolsOpened()) hidePanel(); });
+  panelWin.on('closed', () => { panelWin = null; });
+  return panelWin;
+}
+function showPanel(view) {
+  if (!user) return openLogin();
+  const w = ensurePanel();
+  w.setBounds(panelBounds());
+  const go = () => { w.webContents.send('panel:open', { view: view || null }); w.show(); w.focus(); };
+  if (w.webContents.isLoading()) w.webContents.once('did-finish-load', go); else go();
+}
+function hidePanel() {
+  if (!panelWin || !panelWin.isVisible()) return;
+  panelHiddenAt = Date.now();
+  panelWin.webContents.send('panel:closing');
+  setTimeout(() => { if (panelWin) panelWin.hide(); }, 160);
+}
+ipcMain.handle('panel:hide', () => hidePanel());
+ipcMain.handle('login:close', () => { if (loginWin) loginWin.close(); });
+ipcMain.handle('login:min', () => { if (loginWin) loginWin.minimize(); });
 function openWeb() {
   if (webWin) { webWin.show(); webWin.focus(); return; }
   webWin = new BrowserWindow({ width: 1200, height: 860, title: 'Aventra Agenda', autoHideMenuBar: true, icon: asset('icon.png'),
@@ -195,7 +235,12 @@ function showNext() {
   current = queue.shift() || null;
   if (!current) { if (popupWin) popupWin.hide(); return; }
   const w = ensurePopup();
-  const send = () => { w.webContents.send('popup:show', popupPayload()); w.showInactive(); w.moveTop(); };
+  const send = () => {
+    const { workArea } = screen.getPrimaryDisplay();
+    const right = panelWin && panelWin.isVisible() ? panelWin.getBounds().x - 8 : workArea.x + workArea.width - 12;
+    w.setPosition(right - POP_W, workArea.y + workArea.height - POP_H - 12);
+    w.webContents.send('popup:show', popupPayload()); w.showInactive(); w.moveTop();
+  };
   if (w.webContents.isLoading()) w.webContents.once('did-finish-load', send); else send();
 }
 function enqueue(item) {
@@ -233,7 +278,7 @@ async function fetchAll() {
   const s = await sb.from('ag_reminder_state').select('reminder_id,last_seen,snooze_until');
   states = {};
   (s.data || []).forEach((x) => { states[x.reminder_id] = x; });
-  if (listWin) listWin.webContents.send('list:refresh');
+  if (panelWin) panelWin.webContents.send('panel:refresh');
 }
 let checking = false;
 async function checkDue() {
@@ -286,31 +331,73 @@ ipcMain.handle('login:submit', async (_e, f) => {
     const o = await sb.rpc('ag_my_orgs');
     if (!o.error && !(o.data || []).length) { await sb.auth.signOut({ scope: 'local' }); user = null; return { ok: false, msg: 'Akun ini belum didaftarkan admin di menu Anggota.' }; }
     startLoop(); updateTray();
-    setTimeout(() => loginWin && loginWin.close(), 900);
-    return { ok: true };
+    const o2 = (o.data || [])[0];
+    setTimeout(() => { if (loginWin) loginWin.close(); showPanel(); }, 1400);
+    return { ok: true, nama: (o2 && o2.member_nama) || user.email };
   } catch (e) { return { ok: false, msg: 'Error: ' + (e.message || e) }; }
 });
 ipcMain.handle('login:logout', async () => {
   try { await sb?.auth.signOut({ scope: 'local' }); } catch (_) {}
   try { fs.unlinkSync(sessFile()); } catch (_) {}
   user = null; reminders = []; orgs = []; clearInterval(loopTimer); updateTray();
+  if (panelWin) panelWin.hide();
+  openLogin();
   return true;
 });
-ipcMain.handle('list:get', async () => {
-  try { await fetchAll(); } catch (_) {}
-  const now = Date.now();
-  return reminders.filter(forMe).map((r) => {
-    const st = states[r.id] || {};
-    let next;
-    if (st.snooze_until && new Date(st.snooze_until) > now) next = '⏸ Ditunda sampai ' + Sched.fmtDate(st.snooze_until);
-    else if (!r.active) next = r.last_run_at ? '✔ Terakhir ' + Sched.fmtDate(r.last_run_at) : 'Nonaktif';
-    else next = r.next_run_at ? '⏭ ' + Sched.fmtDate(r.next_run_at) : 'Tidak ada jadwal lagi';
-    const t = r.active ? new Date(r.next_run_at || 8.64e15).getTime() : 8.64e15;
-    return { id: r.id, title: r.title, note: r.note, lokasi: r.lokasi, kategori: KAT[r.kategori] || 'Pengingat',
-      target: r.target === 'Semua' ? 'Semua divisi' : r.target, desc: Sched.describe(r), next, active: r.active, sort: t - now };
-  }).sort((a, b) => a.sort - b.sort);
+/* ---------------- IPC: panel pengingat ---------------- */
+const canManage = (r) => { const o = orgs.find((x) => x.org_id === r.org_id); return !!o && (o.role === 'admin' || r.created_by === email()); };
+ipcMain.handle('panel:data', async () => {
+  try { await fetchAll(); } catch (e) { return { ok: false, msg: e.message || String(e) }; }
+  return {
+    ok: true,
+    me: { email: email(), orgs: orgs.map((o) => ({ org_id: o.org_id, nama: o.nama, role: o.role, divisi: o.divisi || [], org_divisi: o.org_divisi || [], member_nama: o.member_nama })) },
+    device: DEVICE, version: app.getVersion(), agendaUrl: cfg.agendaUrl, paused: !!cfg.paused,
+    reminders: reminders.filter((r) => forMe(r) || r.created_by === email()).map((r) => ({ ...r, can_manage: canManage(r) })),
+    states,
+  };
 });
-ipcMain.handle('list:openWeb', () => openWeb());
+ipcMain.handle('panel:programs', async (_e, orgId) => {
+  const { data, error } = await sb.from('ag_rows').select('id,data').eq('org_id', orgId).eq('tbl', 'program').order('sort');
+  if (error) return [];
+  return (data || []).map((x) => ({ id: x.id, divisi: x.data?.Divisi?.d || '', program: x.data?.Program?.d || '', tenggat: x.data?.Tenggat?.v || '' }));
+});
+const REM_FIELDS = ['org_id', 'title', 'note', 'kategori', 'target', 'lokasi', 'row_id', 'kind', 'once_at', 'interval_minutes', 'window_start', 'window_end', 'times', 'weekdays', 'month_days', 'end_date', 'start_at'];
+ipcMain.handle('rem:save', async (_e, { id, data }) => {
+  try {
+    const o = {};
+    REM_FIELDS.forEach((k) => { if (k in data) o[k] = data[k] === '' ? null : data[k]; });
+    if (!o.title) return { ok: false, msg: 'Isi judul pengingat.' };
+    const nx = Sched.computeNext(o, new Date());
+    if (!nx) return { ok: false, msg: 'Waktunya sudah lewat — pilih waktu lain.' };
+    o.next_run_at = nx.toISOString(); o.active = true;
+    const res = id ? await sb.from('ag_reminders').update(o).eq('id', id) : await sb.from('ag_reminders').insert(o);
+    if (res.error) return { ok: false, msg: res.error.message };
+    await fetchAll(); updateTray();
+    return { ok: true, next: o.next_run_at };
+  } catch (e) { return { ok: false, msg: e.message || String(e) }; }
+});
+ipcMain.handle('rem:toggle', async (_e, id) => {
+  const r = reminders.find((x) => x.id === id); if (!r) return { ok: false, msg: 'Pengingat tidak ditemukan.' };
+  const upd = { active: !r.active };
+  if (!r.active) {
+    const base = r.kind === 'interval' ? { ...r, start_at: new Date().toISOString() } : r;
+    const nx = Sched.computeNext(base, new Date());
+    if (!nx) return { ok: false, msg: 'Jadwalnya sudah lewat — ubah dulu waktunya.' };
+    upd.next_run_at = nx.toISOString(); if (r.kind === 'interval') upd.start_at = base.start_at;
+  }
+  const res = await sb.from('ag_reminders').update(upd).eq('id', id);
+  if (res.error) return { ok: false, msg: res.error.message };
+  await fetchAll(); updateTray(); return { ok: true, active: upd.active };
+});
+ipcMain.handle('rem:delete', async (_e, id) => {
+  const res = await sb.from('ag_reminders').delete().eq('id', id);
+  if (res.error) return { ok: false, msg: res.error.message };
+  await fetchAll(); updateTray(); return { ok: true };
+});
+ipcMain.handle('app:openWeb', () => { hidePanel(); openWeb(); });
+ipcMain.handle('app:testPopup', () => testPopup());
+ipcMain.handle('app:pause', (_e, on) => { cfg.paused = !!on; saveCfg(); updateTray(); if (!cfg.paused) checkDue(); return cfg.paused; });
+ipcMain.handle('app:switchAccount', () => { hidePanel(); openLogin(); });
 
 /* ---------------- start ---------------- */
 app.whenReady().then(async () => {
@@ -323,9 +410,10 @@ app.whenReady().then(async () => {
   }
   updateTray();
   if (user) startLoop(); else openLogin();
+  if (user && !process.argv.includes('--hidden') && app.isPackaged) showPanel();
   ensurePopup();
   powerMonitor.on('resume', () => setTimeout(checkDue, 5000));
   powerMonitor.on('unlock-screen', () => checkDue());
 });
-app.on('second-instance', () => (user ? openList() : openLogin()));
+app.on('second-instance', () => (user ? showPanel() : openLogin()));
 app.on('window-all-closed', () => { /* tetap jalan di tray */ });
