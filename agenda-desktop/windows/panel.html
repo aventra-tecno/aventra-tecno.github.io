@@ -9,9 +9,9 @@
   <section class="view on" id="v-list">
     <header class="hd">
       <div class="hd-row">
-        <div class="pbrand">
-          <img src="../assets/logo-light.png" alt="Aventra">
-          <span>Agenda</span>
+        <div>
+          <div class="hd-title">Pengingat saya</div>
+          <div class="hd-date" id="today"></div>
         </div>
         <div class="hd-acts">
           <button class="openbtn" id="btnOpen" title="Buka Aventra Agenda lengkap"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>Buka</button>
@@ -20,12 +20,12 @@
           <button class="ib" id="btnClose" title="Tutup (Esc)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </div>
       </div>
-      <div class="hd-sub"><b>Pengingat saya</b><span id="today"></span></div>
       <div class="stats" id="stats"></div>
       <div class="chips" id="filters"></div>
     </header>
     <div class="body" id="list"><div class="empty"><div class="spinner"></div></div></div>
-    <footer class="ft"><button class="primary" id="btnAdd"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Tambah pengingat</button></footer>
+    <footer class="ft"><button class="primary" id="btnAdd"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Tambah pengingat</button>
+      <div class="fbrand"><img src="../assets/logo-color.png" alt="Aventra"><span>Agenda</span></div></footer>
   </section>
 
   <!-- ===== FORMULIR ===== -->

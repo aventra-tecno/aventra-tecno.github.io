@@ -2,7 +2,7 @@
 // Jalan diam-diam di ikon pojok kanan bawah, cek pengingat tiap 30 detik,
 // popup di pojok kanan bawah untuk pengingat divisi sendiri + "Semua".
 const {
-  app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, shell, powerMonitor, Notification,
+  app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, shell, powerMonitor, Notification, safeStorage, session,
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -212,14 +212,38 @@ function hidePanel() {
 ipcMain.handle('panel:hide', () => hidePanel());
 ipcMain.handle('login:close', () => { if (loginWin) loginWin.close(); });
 ipcMain.handle('login:min', () => { if (loginWin) loginWin.minimize(); });
+function storageKey() { try { return 'sb-' + new URL(cfg.supabaseUrl).hostname.split('.')[0] + '-auth-token'; } catch (_) { return ''; } }
 function openWeb() {
   if (webWin) { if (webWin.isMinimized()) webWin.restore(); webWin.show(); webWin.focus(); return; }
   webWin = new BrowserWindow({ width: 1280, height: 860, minWidth: 900, minHeight: 600, show: false, title: 'Aventra Agenda', autoHideMenuBar: true,
-    icon: asset('icon.png'), backgroundColor: '#F4F5F9', webPreferences: { partition: 'persist:agenda' } });
+    icon: asset('icon.png'), backgroundColor: '#F4F5F9',
+    webPreferences: { partition: 'persist:agenda', preload: path.join(__dirname, 'webpreload.js'), contextIsolation: true, sandbox: false,
+      additionalArguments: ['--agenda-key=' + encodeURIComponent(storageKey()), '--agenda-email=' + encodeURIComponent(email())] } });
   webWin.loadURL(cfg.agendaUrl);
   webWin.once('ready-to-show', () => { webWin.maximize(); webWin.show(); });
   webWin.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
   webWin.on('closed', () => { webWin = null; checkDue(); });
+}
+// sesi login TERPISAH untuk jendela web (tidak berbagi token dengan aplikasi tray, supaya tidak saling mengeluarkan)
+ipcMain.handle('web:getSession', async () => {
+  try {
+    if (!cfg.pwEnc || cfg.pwEmail !== email() || !safeStorage.isEncryptionAvailable()) return null;
+    const pw = safeStorage.decryptString(Buffer.from(cfg.pwEnc, 'base64'));
+    const c = createClient(cfg.supabaseUrl, cfg.anonKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+    const { data, error } = await c.auth.signInWithPassword({ email: email(), password: pw });
+    return error ? null : data.session;
+  } catch (_) { return null; }
+});
+function rememberPassword(mail, pw) {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return;
+    cfg.pwEnc = safeStorage.encryptString(pw).toString('base64'); cfg.pwEmail = String(mail).toLowerCase(); saveCfg();
+  } catch (_) {}
+}
+async function forgetWebLogin() {
+  delete cfg.pwEnc; delete cfg.pwEmail; saveCfg();
+  if (webWin) webWin.close();
+  try { await session.fromPartition('persist:agenda').clearStorageData({ storages: ['localstorage', 'indexdb', 'serviceworkers'] }); } catch (_) {}
 }
 
 /* ---------------- popup pojok kanan bawah ---------------- */
@@ -284,6 +308,7 @@ ipcMain.handle('popup:action', async (_e, { action, minutes }) => {
     if (!error) { states[item.r.id] = { ...(states[item.r.id] || {}), snooze_until: until }; await logAction(item.r, 'snoozed', item.occurrence); }
   }
 });
+ipcMain.handle('popup:openWeb', () => openWeb());
 ipcMain.handle('popup:open', (_e, url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); });
 
 /* ---------------- inti: cek jadwal ---------------- */
@@ -347,6 +372,7 @@ ipcMain.handle('login:submit', async (_e, f) => {
     const { data, error } = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.password });
     if (error) return { ok: false, msg: /invalid/i.test(error.message) ? 'Email atau password salah. Belum punya password? Buat dulu di web Aventra Agenda.' : error.message };
     user = data.user;
+    rememberPassword(user.email, f.password);
     const o = await sb.rpc('ag_my_orgs');
     if (!o.error && !(o.data || []).length) { await sb.auth.signOut({ scope: 'local' }); user = null; return { ok: false, msg: 'Akun ini belum didaftarkan admin di menu Anggota.' }; }
     startLoop(); updateTray();
@@ -358,6 +384,7 @@ ipcMain.handle('login:submit', async (_e, f) => {
 ipcMain.handle('login:logout', async () => {
   try { await sb?.auth.signOut({ scope: 'local' }); } catch (_) {}
   try { fs.unlinkSync(sessFile()); } catch (_) {}
+  await forgetWebLogin();
   user = null; reminders = []; orgs = []; clearInterval(loopTimer); updateTray();
   if (panelWin) panelWin.hide();
   openLogin();

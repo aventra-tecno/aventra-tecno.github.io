@@ -70,3 +70,6 @@ html.no-scroll, html.no-scroll body { overflow: hidden; }
 .sounditem .play:hover { background:var(--gold); }
 .sounditem .btn { padding:6px 12px; }
 .saverow .btn { white-space:nowrap; }
+
+/* v1.0.4 · menu samping bisa digulir di layar pendek */
+@media (min-width:901px) { aside { overflow-y:auto; scrollbar-width:thin; } aside .side-foot { padding-top:14px; } }

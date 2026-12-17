@@ -14,6 +14,8 @@
   .head .bell { font-size: 16px; animation: ring 1s ease-in-out 3; display: inline-block; }
   .head .lbl { font-weight: 700; flex: 1; font-size: 11.5px; color: #D4B57A; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .head .tm { opacity: .85; font-size: 12px; }
+  .head .open { -webkit-app-region: no-drag; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); color: #fff; font-size: 11.5px; font-weight: 700; border-radius: 7px; padding: 3px 8px; cursor: pointer; }
+  .head .open:hover { background: #D4B57A; color: #14173F; border-color: #D4B57A; }
   .head .x { -webkit-app-region: no-drag; background: none; border: 0; color: #fff; font-size: 16px; cursor: pointer; padding: 0 2px; }
   .body { padding: 12px 14px 6px; flex: 1; min-height: 0; }
   .title { font-family: Cambria, Georgia, serif; font-size: 18px; font-weight: 700; color: #0f172a; word-wrap: break-word;
@@ -35,6 +37,7 @@
   <div class="card" id="card">
     <div class="head">
       <span class="bell">⏰</span><span class="lbl" id="meta">Pengingat</span><span class="tm" id="tm"></span>
+      <button class="open" id="open" title="Buka Aventra Agenda">↗ Buka</button>
       <button class="x" id="x" title="Tutup (anggap selesai)">✕</button>
     </div>
     <div class="body">
@@ -93,6 +96,7 @@
   const act = (action, minutes) => { clearInterval(beepTimer); try { if (audio) audio.pause(); } catch (_) {} api.invoke('popup:action', { action, minutes }); };
   $('#done').onclick = () => act('done');
   $('#x').onclick = () => act('done');
+  $('#open').onclick = () => api.invoke('popup:openWeb');
   document.querySelectorAll('[data-min]').forEach((b) => b.onclick = () => act('snooze', +b.dataset.min));
 </script>
 </body>
