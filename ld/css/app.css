@@ -1659,3 +1659,17 @@ input, select, textarea, button { font-family: inherit; }
 html.fx-jeda .fxwrap, html.fx-jeda .fxwrap * { animation-play-state: paused !important; }
 .fz-ring .filters { margin: 0 0 12px; }
 .fz-ring .filters select { flex: 1 1 200px; min-width: 0; max-width: none; }
+
+/* v1.60.5 · titik merah penjelasan (klik → pop up) */
+.info-dot { position: relative; display: inline-block; width: 16px; height: 16px; margin: 0 0 0 6px; padding: 0; border: 0; background: none; cursor: pointer; vertical-align: middle; flex: none; }
+.info-dot::before { content: ""; position: absolute; left: 4px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: #E02424; box-shadow: 0 0 0 2px rgba(224, 36, 36, .18); }
+.info-dot::after { content: ""; position: absolute; left: 4px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: #E02424; opacity: .55; animation: infoKedip 1.6s ease-out infinite; }
+.info-dot:hover::before { background: #B91C1C; }
+@keyframes infoKedip { 0% { transform: scale(1); opacity: .6; } 80%, 100% { transform: scale(2.6); opacity: 0; } }
+.formula .info-dot { margin: 0 6px 0 0; }
+.note > .info-dot { align-self: flex-start; margin: 2px 4px 0 0; }
+.info-isi p { margin: 0 0 10px; line-height: 1.6; }
+.info-isi ul { margin: 0 0 10px; padding-left: 18px; line-height: 1.6; }
+.info-isi li { margin-bottom: 4px; }
+html.fx-jeda .info-dot::after { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .info-dot::after { animation: none; } }

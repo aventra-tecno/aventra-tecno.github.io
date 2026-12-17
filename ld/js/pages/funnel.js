@@ -3,7 +3,7 @@
 //              CPA = CPM ÷ (1000 × CTR × Chat × Purchase)                    (iklan CTWA)
 import { KATA } from '../bidang.js';
 import { api } from '../api.js';
-import { esc, rp, num, range, metaDates, tzBeda, toast, icon, klikUnik, $ } from '../ui.js';
+import { esc, rp, num, range, metaDates, tzBeda, toast, icon, klikUnik, modal, $ } from '../ui.js';
 
 // ---------- nilai awal & penjelasan ----------
 export const DEF = {
@@ -32,6 +32,47 @@ const STEPS = {
     ['wpurchase', 'Purchase', 'closing ÷ chat', '10–25%. Lebih rendah dari web karena chat CTWA lebih "iseng".'],
   ],
 };
+
+
+// ---------- penjelasan (titik merah → pop up) ----------
+const INFO = {
+  harga: ['Harga rata-rata order', '<p>Nilai rata-rata uang yang masuk dari <b>satu kali closing</b>.</p><p>Pakai rata-rata nilai closing sebenarnya (lihat menu Leads & Closing), bukan harga paket termurah. Kalau pelanggan sering ambil paket lebih besar, rata-ratanya lebih tinggi.</p><p class="muted">Contoh: 10 closing total Rp1.500.000 → isi Rp150.000.</p>'],
+  margin: ['Margin kotor sebelum iklan', '<p>Persentase uang yang <b>tersisa untuk usaha</b> dari satu order, setelah dikurangi biaya langsung: bagi hasil petugas/terapis, bahan, transport. <b>Belum</b> dikurangi iklan.</p><p class="muted">Contoh: order Rp150.000, petugas Rp70.000, bahan & transport Rp20.000 → sisa Rp60.000 = margin 40%.</p>'],
+  porsi: ['Porsi laba untuk iklan', '<p>Dari laba kotor per order, berapa persen yang <b>rela dipakai untuk iklan</b>. Sisanya menjadi laba bersih.</p><ul><li><b>50–70%</b>: wajar, masih ada laba bersih.</li><li><b>100%</b>: impas, iklan menghabiskan semua laba.</li><li>Di atas 100%: rugi per order (biasanya hanya untuk mengejar pelanggan langganan).</li></ul>'],
+  budget: ['Budget iklan per hari', '<p>Total biaya iklan yang kamu pasang per hari di Ads Manager.</p><p>Dipakai untuk memperkirakan <b>berapa closing, omzet, dan laba bersih per hari</b> di kotak bawah Hasil & patokan.</p>'],
+  cpm: ['Perkiraan CPM', '<p><b>CPM</b> = biaya untuk 1.000 kali iklan tampil. Lihat angkanya di Ads Manager (kolom CPM).</p><p>Jasa lokal di Indonesia umumnya Rp15.000–35.000. Makin sempit target audiens / makin ramai musimnya, makin mahal.</p><p class="muted">CPM menentukan seberapa murah iklanmu dilihat orang; rasio-rasio di bawahnya menentukan berapa yang akhirnya membeli.</p>'],
+  ctr: ['CTR link', '<p>Dari 100 orang yang melihat iklan, berapa yang <b>mengklik link</b>. Rumus: klik link ÷ impresi.</p><p>Patokan umum <b>1–2%</b>. Di bawah 0,8% artinya gambar/video dan 3 detik pertama kurang menarik → uji 2–3 kreatif baru.</p>'],
+  oclp: ['OCLP (landing page view)', '<p>Dari orang yang klik iklan, berapa yang <b>benar-benar sampai dan halamannya terbuka</b>. Rumus: landing page view ÷ klik link.</p><p>Patokan <b>60–80%</b>. Di bawah 50% biasanya halaman lambat dibuka di HP, atau banyak klik nyasar dari Audience Network.</p>'],
+  contact: ['Contact (klik tombol WA)', '<p>Dari pengunjung landing page, berapa yang <b>menekan tombol WhatsApp</b>. Rumus: klik tombol WA ÷ landing page view.</p><p>Patokan <b>15–30%</b>. Kalau rendah: harga kurang jelas, testimoni kurang, atau tombol WA terlalu ke bawah.</p>'],
+  chat: ['Chat masuk', '<p>Dari yang menekan tombol WA, berapa yang <b>benar-benar mengirim chat</b>. Rumus: chat tercatat ÷ klik WA.</p><p>Patokan <b>70–90%</b>. Sisanya batal kirim di WhatsApp, atau chat belum tercatat di Aventra.</p>'],
+  purchase: ['Purchase (closing)', '<p>Dari chat yang masuk, berapa yang <b>closing / bayar</b>. Rumus: closing ÷ chat.</p><p>Patokan umum <b>10–30%</b>. Tahap ini paling ditentukan oleh CS: kecepatan balas, cara menjawab, follow up, dan ketersediaan jadwal/stok.</p>'],
+  wctr: ['CTR link (CTWA)', '<p>Dari 100 orang yang melihat iklan Click-to-WhatsApp, berapa yang <b>mengklik</b>. Rumus: klik ÷ impresi.</p><p>Patokan <b>1–2,5%</b>, biasanya sedikit lebih tinggi dari iklan ke website.</p>'],
+  wchat: ['Chat dimulai (CTWA)', '<p>Dari yang mengklik iklan, berapa yang <b>mengirim pesan pertama</b> di WhatsApp. Rumus: percakapan dimulai ÷ klik.</p><p>Patokan <b>50–80%</b>. Kalau rendah, perbaiki pesan sambutan / ice breaker di iklan.</p>'],
+  wpurchase: ['Purchase (CTWA)', '<p>Dari chat yang dimulai, berapa yang <b>closing</b>. Rumus: closing ÷ chat.</p><p>Patokan <b>10–25%</b>, biasanya lebih rendah dari web karena chat CTWA lebih banyak yang sekadar iseng.</p>'],
+  h_laba: ['Laba kotor per order', '<p>= harga rata-rata order × margin kotor.</p><p>Uang yang tersisa dari satu closing <b>sebelum</b> dipotong biaya iklan. Ini batas paling atas yang boleh dihabiskan untuk mendapatkan satu pembeli.</p>'],
+  h_impas: ['CPA impas', '<p><b>CPA</b> = biaya iklan untuk mendapatkan 1 closing (spend ÷ purchase).</p><p>CPA impas = laba kotor per order. Kalau biaya per closing <b>lebih dari angka ini, setiap order justru rugi</b>.</p>'],
+  h_target: ['CPA target', '<p>= laba kotor × porsi laba untuk iklan.</p><p>Inilah <b>batas aman</b> biaya per closing. Selama CPA aktual di bawah angka ini, iklan menghasilkan laba bersih sesuai keinginanmu.</p><p class="muted">Pakai angka ini sebagai acuan saat menilai iklan di Ads Manager.</p>'],
+  h_perkiraan: ['CPA perkiraan', '<p>Biaya per closing yang <b>seharusnya</b> didapat kalau CPM dan semua rasio tahap sesuai isian kalkulator.</p><p>Rumus: CPM ÷ (1.000 × semua rasio dikalikan).</p><ul><li>Di bawah CPA target → rencana masuk akal.</li><li>Di atas CPA target → harga/margin terlalu tipis, atau patokan rasio terlalu rendah. Perbaiki penawaran dulu sebelum menambah budget.</li></ul>'],
+  h_aktual: ['CPA aktual', '<p>Biaya per closing yang <b>benar-benar terjadi</b> di periode terpilih = spend dari Meta ÷ purchase tercatat.</p><ul><li><b>Hijau</b>: di bawah CPA target → aman, bisa di-scale 20–30% tiap 2–3 hari.</li><li><b>Kuning</b>: di antara target dan impas → masih untung tipis, perbaiki tahap yang merah di funnel.</li><li><b>Merah</b>: di atas impas → rugi, perbaiki dulu sebelum menambah budget.</li></ul>'],
+  p_rumus: ['Rumus CPA', '<p>Biaya per closing ditentukan oleh harga tayang (CPM) dan persentase orang yang lolos di setiap tahap.</p><p>Artinya: menaikkan <b>satu</b> rasio saja (misal closing CS dari 15% ke 25%) langsung menurunkan biaya per closing dengan perbandingan yang sama.</p>'],
+  p_batas: ['Batas biaya per tahap', '<p>Dihitung <b>mundur dari CPA target</b>. Ini angka maksimal yang boleh muncul di kolom Ads Manager supaya CPA akhir masih di bawah target (dengan asumsi rasio tahap lain sesuai patokan).</p><p>Pakai untuk menilai iklan lebih awal: kalau <b>CPC atau biaya per klik WA</b> sudah melewati batas, iklan itu hampir pasti tidak akan mencapai CPA target, walau belum ada purchase.</p>'],
+  p_cpm: ['Maks CPM', '<p>CPM tertinggi yang masih aman. Kalau CPM di Ads Manager di atas angka ini, audiens terlalu mahal → perluas target atau ganti placement.</p>'],
+  p_cpc: ['Maks CPC (link)', '<p>Biaya per klik link tertinggi yang masih aman. Lihat kolom <b>CPC (link)</b> di Ads Manager.</p>'],
+  p_lpv: ['Maks biaya per LPV', '<p>Biaya per landing page view tertinggi yang masih aman. Lihat kolom <b>Cost per landing page view</b> di Ads Manager.</p>'],
+  p_wa: ['Maks biaya per klik WA', '<p>Biaya per klik tombol WA (Contact) tertinggi yang masih aman. Lihat kolom <b>Cost per contact</b> di Ads Manager atau menu Klik Tombol WA.</p>'],
+  p_chat: ['Maks biaya per chat', '<p>Biaya per chat masuk tertinggi yang masih aman. Untuk CTWA lihat kolom <b>Cost per messaging conversation started</b>.</p>'],
+  p_cpa: ['CPA target', '<p>Batas biaya per closing (sama dengan kotak CPA target di atas).</p>'],
+  p_naik: ['Rasio yang perlu dinaikkan', '<p>Kalau CPA perkiraan masih di atas target, ini nilai yang dibutuhkan untuk <b>satu</b> rasio saja (rasio lain tetap) supaya CPA tepat di target.</p><p>Pilih yang paling mudah dinaikkan. Biasanya paling cepat: <b>Purchase</b> (perbaiki CS) atau <b>Contact</b> (perbaiki landing page). Tulisan "tidak mungkin (&gt;100%)" artinya rasio itu saja tidak cukup.</p>'],
+  p_hari: ['Perkiraan per hari', '<p>Dengan budget harian yang diisi dan CPA perkiraan, ini perkiraan jumlah closing, omzet, dan laba bersih setelah iklan per hari.</p><p class="muted">Hanya perkiraan dari patokan, bukan angka aktual.</p>'],
+};
+const dot = (k) => `<button type="button" class="info-dot" data-info="${k}" aria-label="Penjelasan ${esc(INFO[k]?.[0] || '')}"></button>`;
+export function pasangInfo(root) {
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-info]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const [j, h] = INFO[b.dataset.info] || []; if (j) modal(j, `<div class="info-isi">${h}</div>`);
+  });
+}
 
 export function hitung(T) {
   const st = STEPS[T.mode];
@@ -145,8 +186,9 @@ export async function render(el, ctx) {
     </aside>
   </div>`;
 
+  pasangInfo(el);
   // ---------------------------------------------------------- kalkulator
-  const field = ([k, lbl, u, hint], v) => `<label><span>${lbl}</span><div class="unit"><input name="${k}" ${u === 'Rp' ? 'data-rp inputmode="numeric"' : 'inputmode="decimal"'} value="${fmt(v, u)}"><b>${u}</b></div><small class="hint">${hint}</small></label>`;
+  const field = ([k, lbl, u, hint], v) => `<label><span>${lbl}${dot(k)}</span><div class="unit"><input name="${k}" ${u === 'Rp' ? 'data-rp inputmode="numeric"' : 'inputmode="decimal"'} value="${fmt(v, u)}"><b>${u}</b></div><small class="hint">${hint}</small></label>`;
   const drawFields = () => {
     $('#bizF', el).innerHTML = BIZ.map((f) => field(f, T[f[0]])).join('');
     $('#stepF', el).innerHTML = STEPS[T.mode].map(([k, lbl, rumus, hint]) => field([k, `${lbl} = ${rumus}`, '%', hint], T[k])).join('');
@@ -167,18 +209,19 @@ export async function render(el, ctx) {
     const maxLbl = T.mode === 'web'
       ? ['Maks CPC (link)', 'Maks biaya per LPV', 'Maks biaya per klik WA', 'Maks biaya per chat', 'CPA target']
       : ['Maks CPC (link)', 'Maks biaya per chat', 'CPA target'];
+    const maxKey = T.mode === 'web' ? ['p_cpc', 'p_lpv', 'p_wa', 'p_chat', 'p_cpa'] : ['p_cpc', 'p_chat', 'p_cpa'];
     $('#target', el).innerHTML = `
       <div class="card-head flat"><h3>Hasil & patokan Ads Manager</h3></div>
-      <div class="formula">CPA = CPM ÷ (1.000 × ${st.map(([, l]) => l).join(' × ')})<br>
+      <div class="formula">${dot('p_rumus')}CPA = CPM ÷ (1.000 × ${st.map(([, l]) => l).join(' × ')})<br>
         = ${rp(T.cpm)} ÷ (1.000 × ${H.rates.map((r) => p1(r)).join(' × ')}) = <b>${rpx(H.cpaEst)}</b></div>
-      <h4 class="sub">Batas biaya per tahap (dari CPA target)</h4>
+      <h4 class="sub">Batas biaya per tahap (dari CPA target)${dot('p_batas')}</h4>
       <table class="tbl compact"><tbody>
-        <tr><td>Maks CPM</td><td class="r"><b>${rp(H.cpmMax)}</b></td></tr>
-        ${[...H.max.slice(1), H.cpaT].map((v, i) => `<tr><td>${maxLbl[i]}</td><td class="r"><b>${rp(v)}</b></td></tr>`).join('')}
+        <tr><td>Maks CPM${dot('p_cpm')}</td><td class="r"><b>${rp(H.cpmMax)}</b></td></tr>
+        ${[...H.max.slice(1), H.cpaT].map((v, i) => `<tr><td>${maxLbl[i]}${dot(maxKey[i])}</td><td class="r"><b>${rp(v)}</b></td></tr>`).join('')}
       </tbody></table>
-      <h4 class="sub">${ok ? 'Sudah di bawah target. Batas aman tiap rasio:' : 'Supaya CPA = target, naikkan SALAH SATU rasio ini menjadi:'}</h4>
+      <h4 class="sub">${ok ? 'Sudah di bawah target. Batas aman tiap rasio:' : 'Supaya CPA = target, naikkan SALAH SATU rasio ini menjadi:'}${dot('p_naik')}</h4>
       <table class="tbl compact"><tbody>${st.map(([k, l], i) => `<tr><td>${l}</td><td class="r">${p1(H.rates[i])} → <b class="${H.need[i] > 1 ? 'err-text' : ''}">${H.need[i] > 1 ? 'tidak mungkin (>100%)' : p1(H.need[i])}</b></td></tr>`).join('')}</tbody></table>
-      <div class="note ${ok ? 'ok' : 'warn'}" style="margin-top:12px"><div>Budget <b>${rp(T.budget)}/hari</b> ≈ <b>${H.closingHari.toFixed(1).replace('.', ',')} closing/hari</b>,
+      <div class="note ${ok ? 'ok' : 'warn'}" style="margin-top:12px">${dot('p_hari')}<div>Budget <b>${rp(T.budget)}/hari</b> ≈ <b>${H.closingHari.toFixed(1).replace('.', ',')} closing/hari</b>,
         omzet ${rp(H.closingHari * T.harga)}, laba bersih setelah iklan ${rp(H.closingHari * (H.laba - (Number.isFinite(H.cpaEst) ? H.cpaEst : 0)))}.</div></div>`;
   };
 
@@ -203,11 +246,11 @@ export async function render(el, ctx) {
     // ---- hasil (paling atas): patokan dari kalkulator + CPA aktual
     const cpaA = div(A.S, P), okEst = H.cpaEst <= H.cpaT;
     $('#hasil', el).innerHTML = `
-      ${tile('Laba kotor per order', rp(H.laba), 'sebelum biaya iklan', '', 'store')}
-      ${tile('CPA impas', rp(H.laba), 'di atas ini rugi', 'bad', 'x')}
-      ${tile('CPA target', rp(H.cpaT), `laba bersih ${rp(H.laba - H.cpaT)}/order`, 'ok', 'check')}
-      ${tile('CPA perkiraan', rpx(H.cpaEst), `${H.perK.toFixed(2).replace('.', ',')} closing / 1.000 tayangan`, okEst ? 'ok' : 'bad', 'funnel')}
-      ${tile('CPA aktual', rpx(cpaA), P ? `${num(P)} purchase · spend ${rp(A.S)}` : A.S ? `spend ${rp(A.S)}, belum purchase` : 'belum ada data', !Number.isFinite(cpaA) ? (A.S ? 'warn' : '') : cpaA <= H.cpaT ? 'ok' : cpaA <= H.laba ? 'warn' : 'bad', 'pulse', true)}`;
+      ${tile('Laba kotor per order', rp(H.laba), 'sebelum biaya iklan', '', 'store', false, 'h_laba')}
+      ${tile('CPA impas', rp(H.laba), 'di atas ini rugi', 'bad', 'x', false, 'h_impas')}
+      ${tile('CPA target', rp(H.cpaT), `laba bersih ${rp(H.laba - H.cpaT)}/order`, 'ok', 'check', false, 'h_target')}
+      ${tile('CPA perkiraan', rpx(H.cpaEst), `${H.perK.toFixed(2).replace('.', ',')} closing / 1.000 tayangan`, okEst ? 'ok' : 'bad', 'funnel', false, 'h_perkiraan')}
+      ${tile('CPA aktual', rpx(cpaA), P ? `${num(P)} purchase · spend ${rp(A.S)}` : A.S ? `spend ${rp(A.S)}, belum purchase` : 'belum ada data', !Number.isFinite(cpaA) ? (A.S ? 'warn' : '') : cpaA <= H.cpaT ? 'ok' : cpaA <= H.laba ? 'warn' : 'bad', 'pulse', true, 'h_aktual')}`;
     $('#funnel', el).innerHTML = `
       <div class="fn-sum">
         ${sum('Jenis funnel', isCtwa ? 'CTWA' : 'Website')}${sum('Spend', A.S ? rp(A.S) : '-')}
@@ -316,7 +359,7 @@ export async function render(el, ctx) {
   };
 }
 
-const tile = (l, v, s, c, ic, main) => `<div class="htile ${c} ${main ? 'main' : ''}"><span class="h-ic">${icon(ic)}</span><div><small>${l}</small><b>${v}</b><span>${s}</span></div></div>`;
+const tile = (l, v, s, c, ic, main, k) => `<div class="htile ${c} ${main ? 'main' : ''}"><span class="h-ic">${icon(ic)}</span><div><small>${l}${k ? dot(k) : ''}</small><b>${v}</b><span>${s}</span></div></div>`;
 const tgt = (l, v, s, c = '') => `<div class="tg ${c}"><small>${l}</small><b>${v}</b><span>${s}</span></div>`;
 const sum = (l, v) => `<div><small>${l}</small><b>${v}</b></div>`;
 
