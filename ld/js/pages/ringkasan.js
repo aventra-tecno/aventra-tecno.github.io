@@ -1,7 +1,7 @@
 // Aventra Leads · Ringkasan
 import { api } from '../api.js';
 import { esc, rp, num, pct, range, metaDates, tzBeda, waktu, icon, TAHAP } from '../ui.js';
-import { aktual, flowSvg, DEF } from './funnel.js';
+import { aktual, flowSvg, DEF, filterIklan, pilihanIklan } from './funnel.js';
 
 export async function render(el, { state }) {
   const { from, to } = range(state.period);
@@ -52,8 +52,8 @@ export async function render(el, { state }) {
   if (old.wa != null && old.contact == null) T.contact = old.wa;
   if (old.closing != null && old.purchase == null) T.purchase = old.closing;
   let R = null;
-  try { R = aktual(ins, clicks, leads, T); } catch { R = null; }
-  const cpaR = R ? (R.P ? R.A.S / R.P : NaN) : NaN;
+  try { R = aktual(ins, clicks, leads, T, pilihanIklan()); } catch { R = null; }
+  const adaIklan = (() => { try { return aktual(ins, clicks, leads, T); } catch { return null; } })();
 
   const tahap = Object.fromEntries(Object.keys(TAHAP).map((k) => [k, leads.filter((l) => l.stage === k).length]));
   const maxT = Math.max(1, ...Object.values(tahap));
@@ -82,14 +82,10 @@ export async function render(el, { state }) {
     ${belum ? `<a class="alert warn" href="#/klik">${num(belum)} klik 24 jam terakhir belum terhubung ke chat.</a>` : ''}
   </div>` : ''}
 
-  ${R && (R.A.I || R.A.W) ? `<div class="card fz-ring">
-    <div class="card-head flat"><h3>Funnel aktual ${R.isCtwa ? 'CTWA' : 'iklan website'}</h3><a class="btn sm" href="#/funnel">Detail & patokan ${icon('chev')}</a></div>
-    <div class="fn-sum four">
-      <div><small>Spend</small><b>${R.A.S ? rp(R.A.S) : '-'}</b></div>
-      <div><small>Purchase</small><b>${num(R.P)}</b></div>
-      <div><small>CPA</small><b class="${Number.isFinite(cpaR) ? (cpaR <= R.H.cpaT ? 'ok-text' : 'err-text') : ''}">${Number.isFinite(cpaR) ? rp(cpaR) : '-'}</b></div>
-      <div><small>CPA target</small><b>${rp(R.H.cpaT)}</b></div>
-    </div>
+  ${R && adaIklan && (adaIklan.A.I || adaIklan.A.W || ins.length) ? `<div class="card fz-ring">
+    <div class="card-head flat"><h3 id="fzJudul"></h3><a class="btn sm" href="#/funnel">Detail & patokan ${icon('chev')}</a></div>
+    <div class="filters" id="filR"></div>
+    <div class="fn-sum four" id="fzSum"></div>
     <div class="fx" id="fxR"></div>
   </div>` : ''}
 
@@ -124,8 +120,18 @@ export async function render(el, { state }) {
   const fx = el.querySelector('#fxR');
   if (fx) {
     const box = fx.parentElement; let vert = null;
-    const draw = () => { const w = box.clientWidth, v = w < 560, key = v + ':' + Math.round(w / 60); if (key === vert && fx.innerHTML) return; vert = key; fx.innerHTML = flowSvg(R.steps, R.bad, v, w); };
-    draw(); new ResizeObserver(draw).observe(box);
+    const isi = () => {
+      const c = R.P ? R.A.S / R.P : NaN;
+      el.querySelector('#fzJudul').textContent = `Funnel aktual ${R.isCtwa ? 'CTWA' : 'iklan website'}`;
+      el.querySelector('#fzSum').innerHTML = `
+        <div><small>Spend</small><b>${R.A.S ? rp(R.A.S) : '-'}</b></div>
+        <div><small>Purchase</small><b>${num(R.P)}</b></div>
+        <div><small>CPA</small><b class="${Number.isFinite(c) ? (c <= R.H.cpaT ? 'ok-text' : 'err-text') : ''}">${Number.isFinite(c) ? rp(c) : '-'}</b></div>
+        <div><small>CPA target</small><b>${rp(R.H.cpaT)}</b></div>`;
+    };
+    const draw = (paksa) => { const w = box.clientWidth, v = w < 560, key = v + ':' + Math.round(w / 60); if (!paksa && key === vert && fx.innerHTML) return; vert = key; fx.innerHTML = (R.A.I || R.A.W) ? flowSvg(R.steps, R.bad, v, w) : '<p class="muted small" style="padding:12px">Belum ada data untuk pilihan ini.</p>'; };
+    filterIklan(el.querySelector('#filR'), ins, () => { R = aktual(ins, clicks, leads, T, pilihanIklan()); isi(); draw(true); });
+    isi(); draw(); new ResizeObserver(() => draw()).observe(box);
   }
 
   const sp = el.querySelector('#spend');

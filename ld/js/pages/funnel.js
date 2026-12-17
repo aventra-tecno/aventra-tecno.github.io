@@ -54,6 +54,41 @@ const rpx = (v) => (Number.isFinite(v) ? rp(v) : '-');
 const fmt = (v, u) => (u === 'Rp' ? (Number(v) ? Number(v).toLocaleString('id-ID') : '') : String(v).replace('.', ','));
 
 let sel = { c: '', a: '', d: '' };
+export const pilihanIklan = () => sel;
+
+// Filter campaign / ad set / iklan (dipakai menu Funnel & Target dan Ringkasan; pilihan tersimpan bersama)
+export function filterIklan(box, insAll, onChange) {
+  if (!box) return;
+  const camps = {}, sets = {}, adsMap = {};
+  insAll.forEach((r) => {
+    const cid = r.campaign_id || r.campaign_name || '-', aid = r.adset_id || r.adset_name || '-';
+    camps[cid] = r.campaign_name || cid;
+    sets[aid] = { name: r.adset_name || aid, c: cid };
+    adsMap[r.ad_id] = { name: r.ad_name || r.ad_id, a: aid, c: cid };
+  });
+  const opt = (obj, cur, all, keep = () => true) => `<option value="">${all}</option>` +
+    Object.entries(obj).filter(([k, v]) => keep(k, v)).sort((x, y) => String(x[1].name ?? x[1]).localeCompare(String(y[1].name ?? y[1])))
+      .map(([k, v]) => `<option value="${esc(k)}" ${k === cur ? 'selected' : ''}>${esc(v.name ?? v)}</option>`).join('');
+  // campaign CTWA: ada chat dimulai, tanpa landing page view
+  const agg = {};
+  insAll.forEach((r) => { const c = adsMap[r.ad_id].c; const a = (agg[c] ??= { ms: 0, lpv: 0 }); a.ms += r.msg_started || 0; a.lpv += r.lpv || 0; });
+  Object.entries(agg).forEach(([c, a]) => { if (a.ms > 0 && a.lpv === 0) camps[c] = camps[c] + ' (CTWA)'; });
+  const draw = () => {
+    if (sel.c && !camps[sel.c]) sel = { c: '', a: '', d: '' };
+    box.innerHTML = `
+      <select data-f="c">${opt(camps, sel.c, 'Semua campaign')}</select>
+      <select data-f="a">${opt(sets, sel.a, 'Semua ad set', (k, v) => !sel.c || v.c === sel.c)}</select>
+      <select data-f="d">${opt(adsMap, sel.d, 'Semua iklan', (k, v) => (!sel.c || v.c === sel.c) && (!sel.a || v.a === sel.a))}</select>`;
+  };
+  box.onchange = (e) => {
+    const s = e.target.closest('select'); if (!s) return;
+    sel[s.dataset.f] = s.value;
+    if (s.dataset.f === 'c') { sel.a = ''; sel.d = ''; }
+    if (s.dataset.f === 'a') sel.d = '';
+    draw(); onChange?.();
+  };
+  draw();
+}
 
 export async function render(el, ctx) {
   { const p = STEPS.web.find((x) => x[0] === 'purchase'); if (p && KATA.benchmark) p[3] = KATA.benchmark; }
@@ -159,36 +194,7 @@ export async function render(el, ctx) {
   };
 
   // ---------------------------------------------------------- filter campaign / ad set / iklan
-  const camps = {}, sets = {}, adsMap = {};
-  insAll.forEach((r) => {
-    const cid = r.campaign_id || r.campaign_name || '-', aid = r.adset_id || r.adset_name || '-';
-    camps[cid] = r.campaign_name || cid;
-    sets[aid] = { name: r.adset_name || aid, c: cid };
-    adsMap[r.ad_id] = { name: r.ad_name || r.ad_id, a: aid, c: cid };
-  });
-  const opt = (obj, cur, all, keep = () => true) => `<option value="">${all}</option>` +
-    Object.entries(obj).filter(([k, v]) => keep(k, v)).sort((x, y) => String(x[1].name ?? x[1]).localeCompare(String(y[1].name ?? y[1])))
-      .map(([k, v]) => `<option value="${esc(k)}" ${k === cur ? 'selected' : ''}>${esc(v.name ?? v)}</option>`).join('');
-  // campaign CTWA: ada chat dimulai, tanpa landing page view
-  const agg = {};
-  insAll.forEach((r) => { const c = adsMap[r.ad_id].c; const a = (agg[c] ??= { ms: 0, lpv: 0 }); a.ms += r.msg_started || 0; a.lpv += r.lpv || 0; });
-  const ctwaCamp = new Set(Object.entries(agg).filter(([, a]) => a.ms > 0 && a.lpv === 0).map(([c]) => c));
-  Object.keys(camps).forEach((c) => { if (ctwaCamp.has(c)) camps[c] = camps[c] + ' (CTWA)'; });
-  const drawFilters = () => {
-    if (sel.c && !camps[sel.c]) sel = { c: '', a: '', d: '' };
-    $('#filters', el).innerHTML = `
-      <select data-f="c">${opt(camps, sel.c, 'Semua campaign')}</select>
-      <select data-f="a">${opt(sets, sel.a, 'Semua ad set', (k, v) => !sel.c || v.c === sel.c)}</select>
-      <select data-f="d">${opt(adsMap, sel.d, 'Semua iklan', (k, v) => (!sel.c || v.c === sel.c) && (!sel.a || v.a === sel.a))}</select>`;
-  };
-  $('#filters', el).onchange = (e) => {
-    const s = e.target.closest('select'); if (!s) return;
-    sel[s.dataset.f] = s.value;
-    if (s.dataset.f === 'c') { sel.a = ''; sel.d = ''; }
-    if (s.dataset.f === 'a') sel.d = '';
-    drawFilters(); drawActual();
-  };
-  drawFilters();
+  filterIklan($('#filters', el), insAll, () => drawActual());
 
   // ---------------------------------------------------------- funnel aktual
   function drawActual() {
@@ -372,6 +378,16 @@ export function aktual(insAll, clicks, leads, T, sel = { c: '', a: '', d: '' }) 
 // ---------- grafik alur funnel: garis berdenyut di titik bocor ----------
 const SHORT = { 'Landing page view': 'Landing page', 'Contact (klik WA)': 'Klik WA', 'Chat dimulai': 'Chat dimulai' };
 let fxSeq = 0;
+// v1.60.4: animasi grafik funnel dijeda selama halaman di-scroll supaya gulir tetap mulus (tidak patah-patah)
+let fxJedaT = 0;
+document.addEventListener('scroll', () => {
+  const svgs = document.querySelectorAll('.fx-svg');
+  if (!svgs.length) return;
+  const h = document.documentElement;
+  if (!h.classList.contains('fx-jeda')) { h.classList.add('fx-jeda'); svgs.forEach((x) => x.pauseAnimations?.()); }
+  clearTimeout(fxJedaT);
+  fxJedaT = setTimeout(() => { h.classList.remove('fx-jeda'); document.querySelectorAll('.fx-svg').forEach((x) => x.unpauseAnimations?.()); }, 160);
+}, { capture: true, passive: true });
 // Grafik funnel: garis + titik pemberhentian, titik bergerak pelan, tahap terlemah (menurut patokan pengguna) berdenyut merah
 export function flowSvg(steps, bad, vertical, boxW = 1000) {
   const id = 'fx' + (++fxSeq);
