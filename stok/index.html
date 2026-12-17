@@ -86,6 +86,34 @@ section{padding:70px 0}
 .ft-isi ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}
 .ft-isi li{position:relative;padding-left:28px;font-size:14.5px;color:#2B3352}
 .ft-isi li::before{content:'';position:absolute;left:0;top:2px;width:18px;height:18px;border-radius:50%;background:#E2F6EA url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23137A3D' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E") center/11px no-repeat}
+/* harga */
+.harga{background:#fff;border-top:1px solid #E4E7F2}
+.opsi{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:960px;margin:0 auto;align-items:stretch}
+.ops{position:relative;display:flex;flex-direction:column;border-radius:24px;padding:30px 28px;border:1.5px solid #E4E7F2;background:#F8F9FD}
+.ops.utama{background:linear-gradient(160deg,#2A3A9E,#151F63);color:#fff;border-color:transparent;box-shadow:0 30px 60px -30px rgba(21,31,99,.6)}
+.ops .lbl{font-size:12px;font-weight:800;letter-spacing:.08em;color:#C48A00}
+.ops.utama .lbl{color:#F2B01E}
+.ops h3{margin:6px 0 6px;font-size:24px}
+.ops .ket{margin:0;font-size:14.5px;color:#59607A}
+.ops.utama .ket{color:rgba(255,255,255,.75)}
+.ops .pin{position:absolute;top:22px;right:22px;font-size:11.5px;font-weight:800;padding:5px 12px;border-radius:999px;background:#F2B01E;color:#2A1E00}
+.ops .rp{margin:22px 0 0;font-size:34px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.ops .rp-k{font-size:13.5px;color:#59607A;margin-top:4px}
+.ops.utama .rp-k{color:rgba(255,255,255,.7)}
+.ops .rp2{margin-top:14px;padding:12px 14px;border-radius:14px;background:#EEF0F8;font-size:14px}
+.ops.utama .rp2{background:rgba(255,255,255,.1)}
+.ops .rp2 b{display:block;font-size:19px}
+.ops .rp2 span{color:#59607A}.ops.utama .rp2 span{color:rgba(255,255,255,.72)}
+.ops .ttl{margin:22px 0 10px;font-size:12px;font-weight:800;letter-spacing:.08em;color:#7A8099}
+.ops.utama .ttl{color:rgba(255,255,255,.6)}
+.ops ul{margin:0;padding:0;list-style:none;display:grid;gap:9px}
+.ops li{position:relative;padding-left:28px;font-size:14.5px}
+.ops li::before{content:'';position:absolute;left:0;top:2px;width:18px;height:18px;border-radius:50%;background:#E2F6EA url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23137A3D' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E") center/11px no-repeat}
+.ops .catat{margin:18px 0 0;font-size:13px;color:#59607A;line-height:1.5}
+.ops.utama .catat{color:rgba(255,255,255,.7)}
+.ops .btn{margin-top:22px;width:100%}
+.ops .btn.garis2{border-color:#26348B;color:#26348B;background:#fff}
+.harga-note{text-align:center;margin:22px auto 0;font-size:13.5px;color:#7A8099}
 /* desktop */
 .lebar{background:linear-gradient(180deg,#F4F5FA,#E9ECF7)}
 .laptop{max-width:980px;margin:0 auto;border-radius:18px;padding:10px;background:#0B0F2A;box-shadow:0 30px 70px rgba(20,27,51,.25)}
@@ -105,6 +133,7 @@ footer a{color:#26348B;font-weight:600}
 .muncul{opacity:0;transform:translateY(18px);transition:opacity .6s,transform .6s}
 .muncul.on{opacity:1;transform:none}
 @media (max-width:900px){
+  .opsi{grid-template-columns:1fr;max-width:520px}
   .hero-in{grid-template-columns:1fr;gap:56px;padding:16px 0 80px;text-align:left}
   .masalah{grid-template-columns:1fr}
   .langkah{grid-template-columns:repeat(2,1fr)}
@@ -133,7 +162,8 @@ footer a{color:#26348B;font-weight:600}
         <ul class="cocok"><li>Toko Shopee &amp; TikTok Shop</li><li>Banyak toko, satu gudang</li><li>Beli dari supplier / pabrik</li><li>Punya tim gudang</li></ul>
         <div class="cta">
           <a class="btn kuning" href="#fitur">Lihat semua fitur</a>
-          <a class="btn garis" id="waTop" href="#" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.8-1.1-4.6-4-4.8-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg>Tanya via WhatsApp</a>
+          <a class="btn garis" href="#harga">Lihat harga</a>
+          <a class="btn garis" id="waTop" href="https://wa.me/6289777475656?text=Halo%2C%20saya%20mau%20tanya%20tentang%20aplikasi%20Stok%20Gudang" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.8-1.1-4.6-4-4.8-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg>Tanya via WhatsApp</a>
         </div>
       </div>
       <div class="hp">
@@ -211,12 +241,42 @@ footer a{color:#26348B;font-weight:600}
   </div>
 </section>
 
+<section class="harga" id="harga">
+  <div class="wrap">
+    <div class="judul muncul"><small>Harga</small><h2>Dua pilihan pembayaran</h2><p>Pilih yang paling pas dengan kas usaha Anda. Keduanya mendapat semua fitur di atas, pengguna tanpa batas.</p></div>
+    <div class="opsi">
+      <div class="ops utama muncul">
+        <span class="pin">Modal awal ringan</span>
+        <span class="lbl">OPSI 1</span><h3>Berlangganan</h3>
+        <p class="ket">Server dan perawatan diurus Aventra.</p>
+        <div class="rp">Rp4.700.000</div><div class="rp-k">biaya awal — domain, hosting &amp; database</div>
+        <div class="rp2"><b>Rp1.000.000 / bulan</b><span>database, dukungan bug &amp; fitur</span></div>
+        <div class="ttl">SUDAH TERMASUK</div>
+        <ul><li>Domain dan hosting atas nama usaha Anda</li><li>Database siap pakai, backup harian</li><li>Pemasangan dan pelatihan tim</li><li>Perbaikan bug selama berlangganan</li><li>Penambahan fitur kecil tanpa biaya</li><li>Dukungan WhatsApp jam kerja</li></ul>
+        <p class="catat">Tidak ada tagihan server terpisah. Data tetap milik Anda dan bisa diunduh utuh kapan saja.</p>
+        <a class="btn kuning" href="https://wa.me/6289777475656?text=Halo%2C%20saya%20tertarik%20Stok%20Gudang%20opsi%20Berlangganan" target="_blank" rel="noopener">Pilih Berlangganan</a>
+      </div>
+      <div class="ops muncul">
+        <span class="lbl">OPSI 2</span><h3>Beli Putus</h3>
+        <p class="ket">Bayar sekali, aplikasinya langsung menjadi aset usaha Anda.</p>
+        <div class="rp">Rp8.900.000</div><div class="rp-k">sekali bayar — aplikasi menjadi milik Anda</div>
+        <div class="rp2"><b>Domain &amp; hosting terpisah</b><span>diurus dan dibayar sendiri, ±Rp150–250 rb / bulan</span></div>
+        <div class="ttl">SUDAH TERMASUK</div>
+        <ul><li>Seluruh fitur, pengguna tanpa batas</li><li>Pemasangan di server pilihan Anda</li><li>Pemasangan dan pelatihan tim</li><li>Garansi perbaikan bug 2 bulan</li><li>Dukungan WhatsApp selama masa garansi</li><li>Tanpa biaya bulanan ke Aventra</li></ul>
+        <p class="catat">Setelah masa garansi, dukungan dan penambahan fitur tersedia per permintaan atau lewat kontrak perawatan terpisah.</p>
+        <a class="btn garis2" href="https://wa.me/6289777475656?text=Halo%2C%20saya%20tertarik%20Stok%20Gudang%20opsi%20Beli%20Putus" target="_blank" rel="noopener">Pilih Beli Putus</a>
+      </div>
+    </div>
+    <p class="harga-note muncul">Harga belum termasuk PPN · Penawaran resmi diterbitkan PT. Klinhome Indonesia</p>
+  </div>
+</section>
+
 <section class="akhir">
   <div class="wrap">
     <h2>Ingin gudang Anda seperti ini?</h2>
     <p>Ceritakan usaha Anda, kami bantu lihat apakah Stok Gudang cocok dan bagaimana cara memulainya.</p>
     <div class="cta">
-      <a class="btn wa" id="waBawah" href="#" hidden>Tanya via WhatsApp</a>
+      <a class="btn wa" id="waBawah" href="https://wa.me/6289777475656?text=Halo%2C%20saya%20mau%20tanya%20tentang%20aplikasi%20Stok%20Gudang" target="_blank" rel="noopener">Tanya via WhatsApp</a>
       <a class="btn kuning" href="/app/sp/">Sudah punya akun? Masuk</a>
     </div>
   </div>
@@ -229,14 +289,7 @@ document.getElementById('thn').textContent = new Date().getFullYear();
 // muncul saat di-scroll
 const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('on'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' }) : null;
 document.querySelectorAll('.muncul').forEach((x) => (io ? io.observe(x) : x.classList.add('on')));
-// nomor WhatsApp diambil dari pengaturan landing Aventra (Super Admin › Landing)
-fetch('https://ydpyiwrznodxskpcwfcr.supabase.co/rest/v1/app_setting?select=nilai&kunci=eq.landing_cfg', { headers: { apikey: 'sb_publishable_UYQMNd2FcKM6teFf_3AVfA_NnyZyJbu', Authorization: 'Bearer sb_publishable_UYQMNd2FcKM6teFf_3AVfA_NnyZyJbu' } })
-  .then((r) => (r.ok ? r.json() : null)).then((r) => {
-    const no = String(r?.[0]?.nilai?.wa_nomor || '').replace(/\D/g, '');
-    if (!no) return;
-    const url = `https://wa.me/${no}?text=${encodeURIComponent('Halo, saya mau tanya tentang aplikasi Stok Gudang')}`;
-    ['waTop', 'waBawah'].forEach((id) => { const a = document.getElementById(id); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.hidden = false; });
-  }).catch(() => {});
+
 </script>
 </body>
 </html>
