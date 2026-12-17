@@ -157,3 +157,6 @@ button { font: inherit; cursor: pointer; }
 .cacts .ghost { height: 40px; }
 .toast { position: absolute; left: 14px; right: 14px; bottom: 76px; background: var(--ink); color: #fff; border-radius: 12px; padding: 10px 14px; font-size: 12.5px; opacity: 0; transform: translateY(8px); transition: all .2s; pointer-events: none; z-index: 30; }
 .toast.show { opacity: 1; transform: none; } .toast.err { background: var(--bad); }
+
+.upd-ready { color: var(--ok) !important; }
+.act[disabled] { opacity: .6; cursor: default; }

@@ -2,13 +2,15 @@
 // Jalan diam-diam di ikon pojok kanan bawah, cek pengingat tiap 30 detik,
 // popup di pojok kanan bawah untuk pengingat divisi sendiri + "Semua".
 const {
-  app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, shell, powerMonitor,
+  app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, shell, powerMonitor, Notification,
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { createClient } = require('@supabase/supabase-js');
 const Sched = require('./schedule');
+const Updater = require('./updater');
+const APP_VER = require('./package.json').version;
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
@@ -120,6 +122,7 @@ function updateTray() {
     { label: 'Buka web Aventra Agenda (lengkap)…', click: openWeb },
     { label: 'Cek sekarang', click: () => checkDue(), enabled: !!user },
     { label: 'Uji popup', click: testPopup },
+    updateMenuItem(),
     { type: 'separator' },
     { label: 'Jeda semua pengingat', type: 'checkbox', checked: !!cfg.paused, click: (m) => { cfg.paused = m.checked; saveCfg(); updateTray(); if (!cfg.paused) checkDue(); } },
     { label: 'Jalankan saat Windows menyala', type: 'checkbox', checked: !!cfg.autostart, click: (m) => { cfg.autostart = m.checked; saveCfg(); applyAutostart(); } },
@@ -127,6 +130,20 @@ function updateTray() {
     { type: 'separator' },
     { label: 'Keluar dari Aventra Agenda', click: () => { app.isQuitting = true; app.quit(); } },
   ]));
+}
+function updateMenuItem() {
+  const u = Updater.info();
+  if (u.status === 'ready') return { label: `⬆ Pasang pembaruan v${u.latest} sekarang`, click: () => Updater.install() };
+  if (u.status === 'downloading') return { label: `Mengunduh pembaruan v${u.latest || ''}…`, enabled: false };
+  if (u.status === 'installing') return { label: 'Memasang pembaruan…', enabled: false };
+  return { label: `Cek pembaruan (v${u.current})`, click: () => Updater.check({ manual: true }).then(updateNote) };
+}
+function updateNote(u) {
+  if (!Notification.isSupported()) return;
+  const t = u.status === 'uptodate' ? ['Aventra Agenda sudah versi terbaru', 'Versi ' + u.current]
+    : u.status === 'ready' ? ['Pembaruan siap dipasang', `v${u.latest} akan dipasang saat aplikasi dibuka lagi, atau pilih "Pasang pembaruan" di menu.`]
+    : u.status === 'error' ? ['Gagal mengecek pembaruan', u.error || ''] : null;
+  if (t) new Notification({ title: t[0], body: t[1], icon: asset('icon.png'), silent: true }).show();
 }
 function createTray() {
   tray = new Tray(trayIcon());
@@ -351,7 +368,7 @@ ipcMain.handle('panel:data', async () => {
   return {
     ok: true,
     me: { email: email(), orgs: orgs.map((o) => ({ org_id: o.org_id, nama: o.nama, role: o.role, divisi: o.divisi || [], org_divisi: o.org_divisi || [], member_nama: o.member_nama })) },
-    device: DEVICE, version: app.getVersion(), agendaUrl: cfg.agendaUrl, paused: !!cfg.paused,
+    device: DEVICE, version: APP_VER, update: Updater.info(), agendaUrl: cfg.agendaUrl, paused: !!cfg.paused,
     reminders: reminders.filter((r) => forMe(r) || r.created_by === email()).map((r) => ({ ...r, can_manage: canManage(r) })),
     states,
   };
@@ -394,6 +411,9 @@ ipcMain.handle('rem:delete', async (_e, id) => {
   if (res.error) return { ok: false, msg: res.error.message };
   await fetchAll(); updateTray(); return { ok: true };
 });
+ipcMain.handle('update:info', () => Updater.info());
+ipcMain.handle('update:check', () => Updater.check({ manual: true }));
+ipcMain.handle('update:install', () => Updater.install());
 ipcMain.handle('app:openWeb', () => { hidePanel(); openWeb(); });
 ipcMain.handle('app:testPopup', () => testPopup());
 ipcMain.handle('app:pause', (_e, on) => { cfg.paused = !!on; saveCfg(); updateTray(); if (!cfg.paused) checkDue(); return cfg.paused; });
@@ -401,6 +421,8 @@ ipcMain.handle('app:switchAccount', () => { hidePanel(); openLogin(); });
 
 /* ---------------- start ---------------- */
 app.whenReady().then(async () => {
+  // pembaruan yang sudah terunduh dipasang saat aplikasi dibuka (mis. saat Windows menyala)
+  if (await Updater.installPendingOnStart()) return;
   loadCfg();
   applyAutostart();
   createTray();
@@ -412,6 +434,11 @@ app.whenReady().then(async () => {
   if (user) startLoop(); else openLogin();
   if (user && !process.argv.includes('--hidden') && app.isPackaged) showPanel();
   ensurePopup();
+  if (process.argv.includes('--updated')) {
+    Updater.cleanup();
+    if (Notification.isSupported()) new Notification({ title: 'Aventra Agenda diperbarui', body: 'Sekarang versi ' + APP_VER + '. Klik ikon di pojok kanan bawah untuk membuka pengingat.', icon: asset('icon.png') }).show();
+  }
+  Updater.start(() => { updateTray(); if (panelWin) panelWin.webContents.send('update:status', Updater.info()); });
   powerMonitor.on('resume', () => setTimeout(checkDue, 5000));
   powerMonitor.on('unlock-screen', () => checkDue());
 });

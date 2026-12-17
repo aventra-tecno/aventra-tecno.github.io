@@ -179,6 +179,7 @@ function renderMe() {
   });
   const sw = h('label', { class: 'switch' }, [h('input', { type: 'checkbox', checked: DATA.paused, onchange: async (e) => { DATA.paused = await api.invoke('app:pause', e.target.checked); toast(DATA.paused ? 'Semua pengingat dijeda' : 'Pengingat aktif lagi'); } }), h('i')]);
   kids.push(h('div', { class: 'sec' }, [h('h4', { text: 'Komputer ini' }), kv('Perangkat', DATA.device.replace(/^PC /, '')), kv('Jeda semua pengingat', sw)]));
+  kids.push(updateSec());
   kids.push(h('div', { class: 'acts' }, [
     h('button', { class: 'act', onclick: () => api.invoke('app:testPopup') }, ['🔔  Uji popup']),
     h('button', { class: 'act', onclick: () => api.invoke('app:openWeb') }, ['🌐  Buka web Aventra Agenda (lengkap)']),
@@ -188,6 +189,20 @@ function renderMe() {
   kids.push(h('div', { class: 'ver', text: 'Aventra Agenda untuk Windows · v' + DATA.version }));
   $('#me').replaceChildren(...kids);
 }
+
+function updateSec() {
+  const u = DATA.update || {};
+  const txt = { checking: 'Sedang mengecek…', downloading: 'Mengunduh v' + u.latest + ' di latar belakang…', ready: 'v' + u.latest + ' siap dipasang', installing: 'Memasang…',
+    uptodate: 'Sudah versi terbaru', error: 'Gagal mengecek: ' + (u.error || ''), dev: 'Mode pengembangan', idle: 'Dicek otomatis setiap 6 jam' }[u.status] || 'Dicek otomatis setiap 6 jam';
+  const btn = u.status === 'ready'
+    ? h('button', { class: 'primary', style: 'height:40px;margin-top:10px', text: '⬆ Pasang sekarang (aplikasi dibuka ulang)', onclick: () => api.invoke('update:install') })
+    : h('button', { class: 'act', style: 'width:100%;margin-top:10px;justify-content:center', disabled: ['checking', 'downloading', 'installing'].includes(u.status),
+        text: '↻ Cek pembaruan', onclick: async () => { DATA.update = { ...u, status: 'checking' }; renderMe(); DATA.update = await api.invoke('update:check'); renderMe(); } });
+  return h('div', { class: 'sec' }, [h('h4', { text: 'Pembaruan aplikasi' }), kv('Versi terpasang', 'v' + (u.current || DATA.version)),
+    kv('Status', h('b', { class: u.status === 'ready' ? 'upd-ready' : '', text: txt })),
+    u.status === 'ready' ? h('div', { class: 'lockinfo', text: 'Kalau tidak dipasang sekarang, pembaruan dipasang otomatis saat aplikasi dibuka berikutnya (mis. saat Windows menyala).' }) : null, btn]);
+}
+api.on('update:status', (u) => { if (!DATA) return; DATA.update = u; if (VIEW === 'me') renderMe(); });
 
 /* ---------- konfirmasi ---------- */
 let confirmFn = null;

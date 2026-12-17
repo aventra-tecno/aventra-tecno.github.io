@@ -36,4 +36,12 @@ jobs:
         run: |
           gh release view agenda-desktop 2>$null
           if ($LASTEXITCODE -ne 0) { gh release create agenda-desktop --title "Aventra Agenda untuk Windows" --notes "Installer aplikasi tray Aventra Agenda. Unduh Aventra-Agenda-Setup.exe lalu jalankan." }
-          gh release upload agenda-desktop dist/Aventra-Agenda-Setup.exe --clobber
+          # data untuk update otomatis di aplikasi (versi, ukuran, sha256)
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $f = 'dist/Aventra-Agenda-Setup.exe'
+          $m = [ordered]@{ version = $v; file = 'Aventra-Agenda-Setup.exe'; size = (Get-Item $f).Length
+                           sha256 = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower(); notes = (git log -1 --pretty=%s); date = (Get-Date).ToUniversalTime().ToString('o') }
+          $m | ConvertTo-Json | Set-Content dist/latest.json -Encoding utf8NoBOM
+          # installer dulu, baru latest.json (supaya aplikasi tidak mengunduh file lama)
+          gh release upload agenda-desktop $f --clobber
+          gh release upload agenda-desktop dist/latest.json --clobber

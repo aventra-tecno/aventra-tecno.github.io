@@ -1,7 +1,7 @@
 ; Installer Aventra Agenda (NSIS) — compile: makensis installer.nsi
 Unicode true
 !define APPNAME "Aventra Agenda"
-!define VERSION "1.1.0"
+!define VERSION "1.2.0"
 !define EXE "Aventra Agenda.exe"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\AventraAgenda"
 !define RUNKEY "Software\Microsoft\Windows\CurrentVersion\Run"
@@ -31,9 +31,10 @@ VIAddVersionKey /LANG=${LANG_INDONESIAN} "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=${LANG_INDONESIAN} "LegalCopyright" "PT. Klinhome Indonesia"
 
 Section "Install"
-  ; tutup versi lama yang sedang berjalan (untuk update)
-  nsExec::Exec 'taskkill /F /T /IM ${EXE}'
-  Sleep 1000
+  ; tutup versi lama yang sedang berjalan (untuk update). Tanpa /T supaya installer ini tidak ikut tertutup.
+  Sleep 800
+  nsExec::Exec 'taskkill /F /IM "${EXE}"'
+  Sleep 1200
   SetOutPath "$INSTDIR"
   File /r "dist\win-unpacked\*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -51,10 +52,14 @@ Section "Install"
   WriteRegStr HKCU "${UNKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${UNKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNKEY}" "NoRepair" 1
+
+  ; dipasang diam-diam oleh update otomatis -> buka lagi aplikasinya di tray
+  IfSilent 0 +2
+    Exec '"$INSTDIR\${EXE}" --hidden --updated'
 SectionEnd
 
 Section "Uninstall"
-  nsExec::Exec 'taskkill /F /T /IM ${EXE}'
+  nsExec::Exec 'taskkill /F /IM "${EXE}"'
   Sleep 1000
   DeleteRegValue HKCU "${RUNKEY}" "AventraAgenda"
   DeleteRegKey HKCU "${UNKEY}"
