@@ -1,7 +1,7 @@
 /* Aventra Agenda · inti aplikasi: koneksi Supabase, login, organisasi, simpan data, menu */
 var CFG = null, SB = null, SESSION = null, ORGS = [], ORG = null, ME = null, USER = null;
 var D = null, TAB = 'pengingat', F = { div: 'Semua', goal: 'Semua', p26div: 'Semua' };
-var APP_VERSION = '1.0.1';
+var APP_VERSION = '1.0.2';
 var TABLE_KEYS = ['program', 'goals', 'kpi', 'p26', 'renstra', 'renja', 'kpiDiv', 'steps', 'effJob', 'effBlock', 'effAns'];
 
 var ICON = {
@@ -201,7 +201,7 @@ function pickOrg(id, silent) {
   try { localStorage.setItem('ag_org', ORG.org_id); } catch (e) {}
   ME = { email: SESSION.user.email, role: ORG.role, divisi: ORG.divisi || [], nama: ORG.member_nama, uid: SESSION.user.id };
   USER = { name: ORG.member_nama || SESSION.user.email, email: SESSION.user.email };
-  document.getElementById('logoName').textContent = ORG.nama.toUpperCase();
+  document.getElementById('logoName').textContent = ORG.nama;
   document.title = ORG.nama + ' · Aventra Agenda';
   var os = document.getElementById('orgSel');
   os.innerHTML = ''; os.style.display = ORGS.length > 1 ? '' : 'none';

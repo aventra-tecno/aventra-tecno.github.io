@@ -160,3 +160,16 @@ button { font: inherit; cursor: pointer; }
 
 .upd-ready { color: var(--ok) !important; }
 .act[disabled] { opacity: .6; cursor: default; }
+
+/* v1.3.0 · logo Aventra + tombol Buka */
+.pbrand { display: flex; align-items: center; gap: 8px; position: relative; z-index: 1; min-width: 0; }
+.pbrand img { height: 22px; width: auto; display: block; }
+.pbrand span { font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: var(--gold2); color: var(--ink); }
+.hd-sub { position: relative; z-index: 1; display: flex; align-items: baseline; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.hd-sub b { font-family: Cambria, Georgia, serif; font-size: 19px; font-weight: 600; }
+.hd-sub span { color: #C9CBEA; font-size: 12px; }
+.openbtn { height: 34px; border-radius: 10px; border: 0; padding: 0 11px; display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 12.5px;
+  background: linear-gradient(135deg, #C9A35C, #B8924A); color: #fff; box-shadow: 0 6px 14px rgba(184,146,74,.35); position: relative; z-index: 1; transition: transform .14s; }
+.openbtn:hover { transform: translateY(-1px); }
+.openbtn svg { width: 15px; height: 15px; }
+.stats { margin-top: 10px; }

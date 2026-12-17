@@ -57,6 +57,7 @@ document.addEventListener('keydown', (e) => {
   if (VIEW !== 'list') go('list'); else api.invoke('panel:hide');
 });
 $('#btnClose').onclick = () => api.invoke('panel:hide');
+$('#btnOpen').onclick = () => api.invoke('app:openWeb');
 $('#btnRefresh').onclick = () => load(false);
 $('#btnMe').onclick = () => { renderMe(); go('me'); };
 $('#btnAdd').onclick = () => openForm();

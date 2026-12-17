@@ -213,10 +213,11 @@ ipcMain.handle('panel:hide', () => hidePanel());
 ipcMain.handle('login:close', () => { if (loginWin) loginWin.close(); });
 ipcMain.handle('login:min', () => { if (loginWin) loginWin.minimize(); });
 function openWeb() {
-  if (webWin) { webWin.show(); webWin.focus(); return; }
-  webWin = new BrowserWindow({ width: 1200, height: 860, title: 'Aventra Agenda', autoHideMenuBar: true, icon: asset('icon.png'),
-    webPreferences: { partition: 'persist:agenda' } });
+  if (webWin) { if (webWin.isMinimized()) webWin.restore(); webWin.show(); webWin.focus(); return; }
+  webWin = new BrowserWindow({ width: 1280, height: 860, minWidth: 900, minHeight: 600, show: false, title: 'Aventra Agenda', autoHideMenuBar: true,
+    icon: asset('icon.png'), backgroundColor: '#F4F5F9', webPreferences: { partition: 'persist:agenda' } });
   webWin.loadURL(cfg.agendaUrl);
+  webWin.once('ready-to-show', () => { webWin.maximize(); webWin.show(); });
   webWin.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
   webWin.on('closed', () => { webWin = null; checkDue(); });
 }
