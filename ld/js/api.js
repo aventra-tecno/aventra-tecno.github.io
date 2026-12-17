@@ -244,12 +244,16 @@ const real = {
   },
   async leadByClick(clickId) { const c = await client(); return must(await c.from('leads').select('*').eq('click_id', clickId).maybeSingle()); },
   async createLead(row) { const c = await client(); return must(await c.from('leads').insert(row).select('*').single()); },
-  async updateLead(id, patch) { const c = await client(); must(await c.from('leads').update(patch).eq('id', id)); },
+  async updateLead(id, patch) {
+    const c = await client(); must(await c.from('leads').update(patch).eq('id', id));
+    // tahap naik → event Lead dikirim bila sudah mencapai batas tahap di Pengaturan (diputuskan server)
+    if (patch.stage) this.sendLead(id).catch(() => {});
+  },
   // chat berkode 7 hari terakhir yang event Lead-nya belum terkirim (untuk kirim susulan)
-  async pendingLeads(tid) {
+  async pendingLeads(tid, min = 'A') {
     const c = await client(); const sejak = new Date(Date.now() - 7 * 864e5 + 3600e3).toISOString();
     return must(await c.from('leads').select('id, created_at').eq('tenant_id', tid).not('click_id', 'is', null)
-      .is('lead_sent_at', null).gte('created_at', sejak).order('created_at').limit(500));
+      .is('lead_sent_at', null).gte('stage', min).gte('created_at', sejak).order('created_at').limit(500));
   },
   // kirim event Lead ke Meta (hanya chat yang terhubung ke klik iklan; dicek di server)
   async sendLead(leadId) {
@@ -286,6 +290,7 @@ const real = {
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok && !j.lead_id) throw new Error(j.error || 'Gagal menghubungi server');
+    this.sendLead(leadId).catch(() => {}); // closing juga memenuhi batas tahap Lead
     return j;
   },
   async events(tid, from, to, limit = 2000) {

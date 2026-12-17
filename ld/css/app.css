@@ -1613,3 +1613,7 @@ input, select, textarea, button { font-family: inherit; }
 /* v1.59.2 · setara per bulan di ringkasan */
 .bl-perbulan { margin: 2px 0 0; padding: 7px 10px; border-radius: 9px; background: #E8F8EE; color: #14532D; font-size: 12.5px; text-align: center; }
 .bl-perbulan b { color: #0B4A40; }
+
+/* v1.60.1 · batas tahap event Lead */
+.lead-tahap { display: grid; gap: 6px; font-size: 13.5px; font-weight: 600; max-width: 420px; }
+.lead-tahap select { width: 100%; }

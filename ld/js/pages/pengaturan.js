@@ -107,8 +107,11 @@ async function pixel(el, { state }) {
     </label>
     <p class="small ${ts ? 'ok-text' : 'err-text'}">${ts ? `Token tersimpan sejak ${waktu(ts)}. Isinya tidak bisa dilihat lagi dari aplikasi.` : 'Token belum diisi. Event belum bisa dikirim ke Meta.'}</p>
 
-    <label class="check"><input type="checkbox" name="lead_event" ${t.lead_event !== false ? 'checked' : ''}><span>Kirim event <b>Lead</b> ke Meta saat chat berkode tercatat (dari CS atau ekstensi WhatsApp)</span></label>
-    <p class="muted small" style="margin:-6px 0 0 26px">Bisa dipakai campaign <b>Leads → Website → Lead</b> supaya Meta mencari orang yang benar-benar chat, bukan sekadar klik tombol WA.</p>
+    <label class="check"><input type="checkbox" name="lead_event" ${t.lead_event !== false ? 'checked' : ''}><span>Kirim event <b>Lead</b> ke Meta untuk chat dari klik iklan</span></label>
+    <label class="lead-tahap" style="margin:-2px 0 0 26px">Dikirim saat
+      <select name="lead_tahap">${Object.entries({ A: 'Semua chat, saat tercatat', B: 'B · Tanya harga ke atas', C: 'C · Bahas jadwal ke atas', D: 'D · Sepakat ke atas', E: 'Hanya yang closing' }).map(([k, v]) => `<option value="${k}" ${(t.lead_tahap || 'C') === k ? 'selected' : ''}>${v}${k === 'C' ? ' (saran)' : ''}</option>`).join('')}</select>
+    </label>
+    <p class="muted small" style="margin:-4px 0 0 26px">Chat yang cuma menyapa lalu hilang tidak dikirim, jadi Meta belajar dari calon pembeli yang serius. Lead terkirim begitu CS mengubah tahap chat sampai batas ini (maksimal 7 hari sejak chat masuk). Event yang sudah terkirim tidak bisa ditarik dari Meta.</p>
     <div class="backfill" id="backfill"></div>
     <div class="pxev">
       <label class="check"><input type="checkbox" name="pixel_browser" ${t.pixel_browser ? 'checked' : ''}><span><b>Kirim event Pixel dari landing page lewat script</b></span></label>
@@ -119,7 +122,7 @@ async function pixel(el, { state }) {
           ${n === 'PageView' ? '<span class="muted small">saat halaman dibuka</span>' : `<select data-w="${n}">${Object.entries(KAPAN).map(([k, v]) => `<option value="${k}" ${(cur?.w || DEF_W[n] || 'load') === k ? 'selected' : ''}>${v}</option>`).join('')}</select>`}</div>`;
       }).join('')}
         <div class="pxev-row fixed"><span><b>Contact</b><small class="muted block">klik tombol WA · otomatis, browser + server</small></span><span class="badge ok">selalu</span></div>
-        <div class="pxev-row fixed"><span><b>Lead</b><small class="muted block">chat berkode tercatat · dari server</small></span><span class="badge ${t.lead_event !== false ? 'ok' : ''}">${t.lead_event !== false ? 'aktif' : 'mati'}</span></div>
+        <div class="pxev-row fixed"><span><b>Lead</b><small class="muted block">${t.lead_event === false ? 'dimatikan' : (t.lead_tahap || 'C') === 'A' ? 'chat berkode tercatat' : (t.lead_tahap || 'C') === 'E' ? 'saat closing' : `tahap ${t.lead_tahap || 'C'} ke atas`} · dari server</small></span><span class="badge ${t.lead_event !== false ? 'ok' : ''}">${t.lead_event !== false ? 'aktif' : 'mati'}</span></div>
         <div class="pxev-row fixed"><span><b>Purchase</b><small class="muted block">CS menandai lunas · dari server</small></span><span class="badge ok">selalu</span></div>
       </div>
       <p class="muted small">Event pilihan dikirim dari browser pengunjung, tidak perlu disetel lagi di Events Manager. Event dengan <b>"Saat klik tombol khusus"</b> perlu atribut di tombolnya, lihat tab <b>Landing Page</b>. Perubahan terasa di landing page paling lambat 5 menit.</p>
@@ -143,7 +146,7 @@ async function pixel(el, { state }) {
         pixel_id: f.pixel_id.value.replace(/\D/g, '') || null, test_event_code: f.test_event_code.value.trim() || null,
         pixel_browser: f.pixel_browser.checked, vc_name: f.vc_name.value.trim() || null,
         pixel_events: $$('[data-ev]', f).filter((c) => c.checked).map((c) => ({ e: c.dataset.ev, w: c.dataset.ev === 'PageView' ? 'load' : $(`[data-w="${c.dataset.ev}"]`, f).value })),
-        lead_event: f.lead_event.checked,
+        lead_event: f.lead_event.checked, lead_tahap: f.lead_tahap.value,
       };
       await api.updateTenant(t.id, patch); Object.assign(t, patch);
       if (f.token.value.trim()) await api.saveToken(t.id, f.token.value.trim());
@@ -158,9 +161,9 @@ async function pixel(el, { state }) {
   const bf = $('#backfill', el);
   const drawBf = async () => {
     let list = [];
-    try { list = await api.pendingLeads(t.id); } catch { bf.innerHTML = ''; return; }
-    if (!list.length) { bf.innerHTML = '<span class="ok-text small">✓ Semua chat berkode 7 hari terakhir sudah terkirim sebagai Lead.</span>'; return; }
-    bf.innerHTML = `<div><b>${list.length} chat berkode</b> dalam 7 hari terakhir belum terkirim sebagai Lead.${t.test_event_code ? ' <span class="err-text">Kosongkan Test event code dulu supaya tidak masuk ke Test events.</span>' : ''}</div>
+    try { list = t.lead_event === false ? [] : await api.pendingLeads(t.id, t.lead_tahap || 'C'); } catch { bf.innerHTML = ''; return; }
+    if (!list.length) { bf.innerHTML = (t.lead_event === false ? '' : '<span class="ok-text small">✓ Semua chat 7 hari terakhir yang memenuhi syarat sudah terkirim sebagai Lead.</span>'); return; }
+    bf.innerHTML = `<div><b>${list.length} chat</b> yang sudah memenuhi syarat (7 hari terakhir) belum terkirim sebagai Lead.${t.test_event_code ? ' <span class="err-text">Kosongkan Test event code dulu supaya tidak masuk ke Test events.</span>' : ''}</div>
       <button type="button" class="btn sm primary" id="bfGo">Kirim sekarang</button>`;
     $('#bfGo', bf).onclick = async (e) => {
       const b = e.target; b.disabled = true;
