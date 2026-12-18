@@ -627,6 +627,17 @@ const demo = {
     await wait();
     const S = D.sa;
     switch (fn) {
+      case 'sa_sesi_wa': { const j = (h) => new Date(Date.now() - h * 3600e3).toISOString(); return [
+        { bisnis: 'klinklin jatim', nomor: 'GIANYAR', status: 'terhubung', last_seen: j(0), pesan_at: j(0.1), chat_tercatat: 412 },
+        { bisnis: 'klinklin jatim', nomor: 'SURABAYA', status: 'terhubung', last_seen: j(0), pesan_at: j(49), chat_tercatat: 980 },
+        { bisnis: 'klinklin jatim', nomor: 'MALANG', status: 'terputus', info: 'Menyambung ulang… (kode 428)', last_seen: j(0.2), pesan_at: j(1), chat_tercatat: 655 },
+        { bisnis: 'Mahyra Relaksia (contoh)', nomor: 'SBY', status: 'keluar', info: 'Perangkat dikeluarkan dari WhatsApp. Klik Scan ulang untuk menyambung lagi.', last_seen: j(30), pesan_at: j(31), chat_tercatat: 120 }]; }
+      case 'sa_gateway_log': { const j = (m) => new Date(Date.now() - m * 60e3).toISOString(); return [
+        { at: j(3), level: 'info', pesan: 'Tersambung sebagai 6281234567890', nomor: 'MALANG', bisnis: 'klinklin jatim' },
+        { at: j(4), level: 'peringatan', pesan: 'Tidak ada pesan 2 jam → sambung ulang otomatis', nomor: 'MALANG', bisnis: 'klinklin jatim' },
+        { at: j(40), level: 'peringatan', pesan: '6 pesan gagal dibuka (kunci enkripsi). Bila terus bertambah: Scan ulang nomor ini.', nomor: 'SURABAYA', bisnis: 'klinklin jatim' },
+        { at: j(95), level: 'error', pesan: 'Perangkat dikeluarkan dari WhatsApp (logged out). Perlu Scan ulang.', nomor: 'SBY', bisnis: 'Mahyra Relaksia (contoh)' },
+        { at: j(180), level: 'info', pesan: 'Gateway v1.8.4 menyala' }]; }
       case 'sa_ringkasan': return { bisnis: S.bisnis.length, pengguna: S.pengguna.length, pro: 2, uji_coba: 2, gratis: 1, nomor_wa: 9, pendapatan_bulan: 747000, pendapatan_total: 2390000, chat_7hari: 412, gateway: { versi: '1.5.1', bot: D.setting.bot_ok ? 'aventra_notif_bot' : null, last_seen: new Date(Date.now() - 9e3).toISOString() } };
       case 'sa_bisnis': return S.bisnis.map((b) => ({ ...b }));
       case 'sa_pengguna': return S.pengguna.map((u) => ({ ...u }));

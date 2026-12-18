@@ -501,7 +501,10 @@ async function wa(el, ctx) {
 
     const kartu = (w) => {
       const s = sesiOf(w);
-      const [lbl, cls] = s ? GW_STATUS[s.status] || [s.status, ''] : ['Belum scan', ''];
+      let [lbl, cls] = s ? GW_STATUS[s.status] || [s.status, ''] : ['Belum scan', ''];
+      // v1.60.6: tersambung tapi lama tanpa pesan masuk → "Diam"
+      const diamJam = s?.status === 'terhubung' && s.pesan_at ? (Date.now() - Date.parse(s.pesan_at)) / 3600e3 : 0;
+      if (diamJam >= 3) { lbl = `Diam ${diamJam >= 48 ? Math.floor(diamJam / 24) + ' hari' : Math.floor(diamJam) + ' jam'}`; cls = 'warn'; }
       const beda = s?.status === 'terhubung' && s.phone && nHp(s.phone) !== nHp(w.phone);
       return `<div class="card wa-card" data-w="${w.id}">
         <div class="wa-card-top">
@@ -516,6 +519,7 @@ async function wa(el, ctx) {
         ${s?.status === 'baru' ? `<div class="note warn"><div>${online ? 'Menyiapkan QR… tunggu beberapa detik.' : 'Gateway offline. Jalankan program WA Gateway di VPS dulu.'}</div></div>` : ''}
         ${beda ? `<div class="note bad"><div>Yang di-scan nomor <b>+${esc(s.phone)}</b>, bukan nomor ini. Putuskan lalu scan dari HP yang benar.</div></div>` : ''}
         ${s?.info && !['qr', 'baru', 'terhubung'].includes(s.status) ? `<p class="muted small">${esc(s.info)}</p>` : ''}
+        ${diamJam >= 3 ? `<div class="note warn"><div>Tersambung, tapi <b>tidak ada pesan masuk sejak ${waktu(s.pesan_at)}</b>. Kalau di HP cabang sebenarnya ada chat, tekan <b>Putuskan</b> lalu scan QR lagi dari HP ${esc(w.label)}.</div></div>` : ''}
         ${s ? `<div class="gw-meta"><span>Chat tercatat otomatis <b>${num(s.chat_tercatat || 0)}</b></span>${s.last_seen && s.status === 'terhubung' ? `<span>aktif ${waktu(s.last_seen)}</span>` : ''}</div>` : ''}
         <div class="btn-row">
           ${!s || ['keluar', 'error', 'terputus'].includes(s.status) ? `<button class="btn sm primary" data-a="scan">${icon('chat')}${s ? 'Scan ulang' : 'Scan QR'}</button>` : ''}

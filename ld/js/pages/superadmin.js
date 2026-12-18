@@ -26,7 +26,7 @@ export async function render(el, ctx) {
 
 // ---------------------------------------------------------------- Ringkasan
 async function ringkasan(el) {
-  const [r, rilis] = await Promise.all([api.sa('sa_ringkasan'), fetch('../gateway/versi.json?t=' + Date.now()).then((x) => (x.ok ? x.json() : null)).catch(() => null)]);
+  const [r, rilis] = await Promise.all([api.sa('sa_ringkasan'), fetch('/app/gateway/versi.json?t=' + Date.now()).then((x) => (x.ok ? x.json() : null)).catch(() => null)]);
   const g = r.gateway || {};
   const hidup = g.last_seen && Date.now() - Date.parse(g.last_seen) < 120000;
   el.innerHTML = `
@@ -47,11 +47,48 @@ async function ringkasan(el) {
     <div class="btn-row mt"><button class="btn" id="gwUp">${icon('download')}Update gateway sekarang</button>
       <small class="muted">Gateway mengunduh versi terbaru dari app.aventra.id, lalu menyala ulang sendiri (±10 detik, chat yang masuk selama itu tetap terbaca setelah menyala).</small></div>
     ${g.minta_update ? `<small class="muted">Permintaan update terakhir: ${lalu(g.minta_update)}</small>` : ''}
-  </div>`;
+  </div>
+  <div class="card mt flush" id="saSesi"><div class="card-head"><h3>${icon('chat')}Nomor WhatsApp di gateway</h3></div><div class="muted small" style="padding:0 18px 16px">Memuat…</div></div>
+  <div class="card mt" id="saLog"><div class="card-head flat"><h3>${icon('file')}Log gateway <small class="muted">7 hari terakhir</small></h3>
+    <div class="seg" id="logF"><button type="button" data-l="" class="on">Semua</button><button type="button" data-l="masalah">Masalah saja</button></div></div>
+    <div id="logIsi" class="muted small">Memuat…</div></div>`;
+  muatGateway(el);
   $('#gwUp', el).onclick = async () => {
     try { await api.sa('sa_minta_update_gateway'); toast('Permintaan dikirim. Gateway memeriksa dalam ±30 detik.'); }
     catch (e) { toast(/function|does not exist/i.test(e.message) ? 'Jalankan update-1.25.sql dulu' : e.message, 'err'); }
   };
+}
+
+// v1.60.6: status tiap nomor + log gateway (supaya tidak perlu membuka VPS)
+async function muatGateway(el) {
+  const boxS = $('#saSesi', el), boxL = $('#logIsi', el);
+  let sesi = [], log = [];
+  try { [sesi, log] = await Promise.all([api.sa('sa_sesi_wa'), api.sa('sa_gateway_log', { p_limit: 400 })]); }
+  catch (e) {
+    const pesan = /function|does not exist/i.test(e.message) ? 'Jalankan update-1.58.sql dulu, lalu pastikan gateway v1.8.4.' : esc(e.message);
+    boxS.querySelector('.muted').innerHTML = pesan; boxL.innerHTML = pesan; return;
+  }
+  const ST = { terhubung: ['Tersambung', 'ok'], terputus: ['Menyambung ulang', 'warn'], qr: ['Menunggu scan', 'warn'], baru: ['Menyiapkan', 'warn'], keluar: ['Terputus', 'bad'], error: ['Perlu scan ulang', 'bad'] };
+  const jamDiam = (s) => (s.status === 'terhubung' && s.pesan_at ? (Date.now() - Date.parse(s.pesan_at)) / 3600e3 : 0);
+  const diam = sesi.filter((s) => jamDiam(s) >= 3).length;
+  boxS.innerHTML = `<div class="card-head"><h3>${icon('chat')}Nomor WhatsApp di gateway</h3>${diam ? `<span class="badge warn">${diam} nomor diam ≥ 3 jam</span>` : ''}</div>
+    <table class="tbl"><thead><tr><th>Bisnis</th><th>Nomor</th><th>Status</th><th>Pesan terakhir masuk</th><th class="r">Chat tercatat</th></tr></thead><tbody>
+    ${sesi.map((s) => { const d = jamDiam(s); const [l, c] = d >= 3 ? [`Diam ${Math.floor(d)} jam`, 'warn'] : ST[s.status] || [s.status, '']; return `<tr>
+      <td data-l="Bisnis">${esc(s.bisnis)}</td><td data-l="Nomor"><b>${esc(s.nomor || '-')}</b>${s.info && s.status !== 'terhubung' ? `<small class="muted block">${esc(s.info)}</small>` : ''}</td>
+      <td data-l="Status"><span class="badge ${c}">${esc(l)}</span></td><td data-l="Pesan terakhir">${s.pesan_at ? lalu(s.pesan_at) : '<span class="muted">belum ada data</span>'}</td>
+      <td class="r" data-l="Chat tercatat">${num(s.chat_tercatat || 0)}</td></tr>`; }).join('') || '<tr><td colspan="5" class="muted">Belum ada nomor tersambung.</td></tr>'}
+    </tbody></table>`;
+  const W = { info: ['Info', ''], peringatan: ['Peringatan', 'warn'], error: ['Error', 'bad'] };
+  const gambar = (f) => {
+    const list = log.filter((x) => !f || x.level !== 'info');
+    boxL.innerHTML = list.length ? `<div class="gw-log">${list.map((x) => `<div class="gw-log-r ${x.level}">
+      <span class="gw-log-t">${new Date(x.at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+      <span class="badge ${W[x.level]?.[1] || ''}">${W[x.level]?.[0] || esc(x.level)}</span>
+      <span class="gw-log-n">${x.nomor ? `<b>${esc(x.nomor)}</b>${x.bisnis ? ` · ${esc(x.bisnis)}` : ''}` : '<b>Gateway</b>'}</span>
+      <span class="gw-log-p">${esc(x.pesan)}</span></div>`).join('')}</div>` : '<p class="muted small">Belum ada catatan.</p>';
+  };
+  gambar('');
+  $('#logF', el).onclick = (e) => { const b = e.target.closest('[data-l]'); if (!b) return; el.querySelectorAll('#logF button').forEach((x) => x.classList.toggle('on', x === b)); gambar(b.dataset.l); };
 }
 
 // ---------------------------------------------------------------- Bisnis

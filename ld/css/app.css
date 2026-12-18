@@ -1673,3 +1673,17 @@ html.fx-jeda .fxwrap, html.fx-jeda .fxwrap * { animation-play-state: paused !imp
 .info-isi li { margin-bottom: 4px; }
 html.fx-jeda .info-dot::after { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .info-dot::after { animation: none; } }
+
+/* v1.60.6 · log gateway (Super Admin) */
+.gw-log { display: grid; max-height: 520px; overflow: auto; border: 1px solid var(--line, #E4EAE7); border-radius: 12px; }
+.gw-log-r { display: grid; grid-template-columns: 108px 92px minmax(120px, 220px) 1fr; gap: 10px; align-items: center; padding: 9px 12px; border-bottom: 1px solid var(--line, #E4EAE7); font-size: 13px; }
+.gw-log-r:last-child { border-bottom: 0; }
+.gw-log-r.error { background: #FEF2F2; } .gw-log-r.peringatan { background: #FFFBEB; }
+.gw-log-t { color: var(--muted, #6B7C77); font-variant-numeric: tabular-nums; }
+.gw-log-r .badge { justify-self: start; }
+.gw-log-p { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .gw-log-r { grid-template-columns: auto 1fr; gap: 4px 8px; }
+  .gw-log-n, .gw-log-p { grid-column: 1 / -1; }
+}
+#saLog .card-head { flex-wrap: wrap; gap: 8px; } #saLog .card-head h3 small { font-weight: 500; font-size: 12px; margin-left: 4px; }
