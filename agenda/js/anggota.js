@@ -24,7 +24,7 @@ function drawAnggota(app) {
     wrap.appendChild(el('div', { class: 'card pc' + (m.aktif ? '' : ' off') }, [
       el('div', { class: 'head' }, [el('span', { class: 'tag', text: m.role === 'admin' ? 'Admin' : 'Anggota' }), el('span', { class: 'pill ' + (m.aktif ? 's-ok' : 's-bad'), text: m.aktif ? 'Aktif' : 'Nonaktif' })]),
       el('div', { class: 'title', text: m.nama || m.email }),
-      el('div', { class: 'muted', style: 'margin:-6px 0 10px', text: m.email }),
+      el('div', { class: 'muted', style: 'margin:-6px 0 10px', text: (m.jabatan ? m.jabatan + ' · ' : '') + m.email }),
       el('div', { class: 'goals' }, (m.divisi.length ? m.divisi : ['Belum ada divisi']).map(function (x) { return el('span', { class: 'gchip' + (m.divisi.length ? '' : ' none'), text: x }); })),
       el('div', { class: 'row-acts' }, [el('button', { class: 'btn ghost', text: 'Ubah', onclick: function () { memberForm(m); } })])
     ]));
@@ -92,6 +92,7 @@ function memberForm(m) {
   var fEmail = el('input', { type: 'email', placeholder: 'nama@klinklin.co.id' }); fEmail.value = x.email || '';
   if (editing) fEmail.setAttribute('disabled', 'disabled');
   var fNama = el('input', { type: 'text', placeholder: 'Nama' }); fNama.value = x.nama || '';
+  var fJab = el('input', { type: 'text', placeholder: 'contoh: Head Digital Marketing' }); fJab.value = x.jabatan || '';
   var pick = el('div', { class: 'gpick' });
   (ORG.org_divisi || []).forEach(function (dv) {
     var b = el('button', { type: 'button', class: sel.indexOf(dv) >= 0 ? 'on' : '', text: dv, onclick: function () { var i = sel.indexOf(dv); if (i >= 0) sel.splice(i, 1); else sel.push(dv); b.classList.toggle('on'); } });
@@ -101,11 +102,11 @@ function memberForm(m) {
   var fAktif = el('input', { type: 'checkbox' }); fAktif.checked = x.aktif; if (self) fAktif.setAttribute('disabled', 'disabled');
   var saveBtn = el('button', { class: 'btn gold', text: 'Simpan' });
   saveBtn.addEventListener('click', async function () {
-    var o = { org_id: ORG.org_id, email: fEmail.value.trim().toLowerCase(), nama: fNama.value.trim() || null, divisi: sel, role: role, aktif: fAktif.checked };
+    var o = { org_id: ORG.org_id, email: fEmail.value.trim().toLowerCase(), nama: fNama.value.trim() || null, jabatan: fJab.value.trim() || null, divisi: sel, role: role, aktif: fAktif.checked };
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(o.email)) { toast('Email tidak valid.', true); return; }
     if (role !== 'admin' && !sel.length) { toast('Pilih minimal satu divisi.', true); return; }
     saveBtn.disabled = true;
-    var res = editing ? await SB.from('ag_members').update({ nama: o.nama, divisi: o.divisi, role: o.role, aktif: o.aktif }).eq('id', x.id) : await SB.from('ag_members').insert(o);
+    var res = editing ? await SB.from('ag_members').update({ nama: o.nama, jabatan: o.jabatan, divisi: o.divisi, role: o.role, aktif: o.aktif }).eq('id', x.id) : await SB.from('ag_members').insert(o);
     saveBtn.disabled = false;
     if (res.error) { toast(/duplicate|unique/i.test(res.error.message) ? 'Email ini sudah terdaftar.' : 'Gagal: ' + errMsg(res.error), true); return; }
     toast('Anggota disimpan ✓'); close(); render();
@@ -117,6 +118,7 @@ function memberForm(m) {
   } }) : null;
   box.appendChild(el('div', { class: 'modal-head' }, [el('h3', { text: editing ? 'Ubah anggota' : 'Tambah anggota' }), el('button', { class: 'x', text: '✕', onclick: close })]));
   box.appendChild(el('div', { class: 'two' }, [el('div', { class: 'field' }, [el('span', { class: 'fl', text: 'EMAIL' }), fEmail]), el('div', { class: 'field' }, [el('span', { class: 'fl', text: 'NAMA' }), fNama])]));
+  box.appendChild(el('div', { class: 'field' }, [el('span', { class: 'fl', text: 'JABATAN (UNTUK SAPAAN DI APLIKASI WINDOWS)' }), fJab]));
   box.appendChild(el('span', { class: 'fl', text: 'PERAN' }));
   box.appendChild(self ? el('p', { class: 'muted', text: 'Admin (peran sendiri tidak bisa diubah)' }) : segment([['Anggota', 's-wait'], ['Admin', 's-run']], role === 'admin' ? 'Admin' : 'Anggota', function (lbl) { role = lbl === 'Admin' ? 'admin' : 'anggota'; }));
   box.appendChild(el('div', { class: 'field' }, [el('span', { class: 'fl', text: 'DIVISI (BISA LEBIH DARI SATU)' }), pick]));

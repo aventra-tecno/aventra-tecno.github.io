@@ -62,7 +62,7 @@ const fileStorage = {
 
 /* ---------------- state ---------------- */
 let sb = null, user = null, orgs = [];
-let tray = null, loginWin = null, panelWin = null, webWin = null, popupWin = null, loopTimer = null;
+let tray = null, loginWin = null, panelWin = null, webWin = null, popupWin = null, greetWin = null, loopTimer = null;
 let panelHiddenAt = 0;
 let reminders = [], states = {}, lastCheck = null, lastError = null;
 const queue = [];
@@ -119,6 +119,7 @@ function updateTray() {
     { type: 'separator' },
     { label: 'Pengingat saya', click: () => showPanel(), enabled: !!user },
     { label: 'Tambah pengingat…', click: () => showPanel('tambah'), enabled: !!user },
+    { label: 'Sapaan & agenda hari ini', click: () => greet(true), enabled: !!user },
     { label: 'Buka web Aventra Agenda (lengkap)…', click: openWeb },
     { label: 'Cek sekarang', click: () => checkDue(), enabled: !!user },
     { label: 'Uji popup', click: testPopup },
@@ -245,6 +246,88 @@ async function forgetWebLogin() {
   if (webWin) webWin.close();
   try { await session.fromPartition('persist:agenda').clearStorageData({ storages: ['localstorage', 'indexdb', 'serviceworkers'] }); } catch (_) {}
 }
+
+/* ---------------- sapaan saat komputer dinyalakan ---------------- */
+const BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+function salamOf(d) {
+  const h = d.getHours();
+  if (h >= 4 && h < 11) return { key: 'pagi', text: 'Selamat pagi' };
+  if (h >= 11 && h < 15) return { key: 'siang', text: 'Selamat siang' };
+  if (h >= 15 && h < 18) return { key: 'sore', text: 'Selamat sore' };
+  return { key: 'malam', text: 'Selamat malam' };
+}
+const ymdOf = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+function occurrences(r, from, to, max) {
+  const out = []; let t = from;
+  for (let i = 0; i < (max || 60); i++) { const n = Sched.computeNext(r, t); if (!n || n > to) break; out.push(n); t = n; }
+  return out;
+}
+async function buildGreeting() {
+  for (let i = 0; i < 6; i++) { try { await fetchAll(); break; } catch (_) { await new Promise((ok) => setTimeout(ok, 5000)); } }
+  const now = new Date();
+  const sod = new Date(now); sod.setHours(0, 0, 0, 0);
+  const eod = new Date(now); eod.setHours(23, 59, 59, 999);
+  const eom = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+  const mine = reminders.filter(forMe);
+  const orgName = (id) => (orgs.find((o) => o.org_id === id) || {}).nama || '';
+  const base = (r) => ({ title: r.title, kategori: r.kategori, target: r.target === 'Semua' ? 'Semua divisi' : r.target, lokasi: r.lokasi || '', org: orgs.length > 1 ? orgName(r.org_id) : '' });
+  const today = [], month = [];
+  for (const r of mine) {
+    if (!r.active && r.kind !== 'once') continue;
+    const occ = occurrences(r, new Date(sod.getTime() - 1), eod, 40);
+    if (occ.length) {
+      const next = occ.find((t) => t >= now);
+      today.push({ ...base(r), at: (next || occ[occ.length - 1]).toISOString(), count: occ.length, done: !next });
+    }
+    if (!r.active || r.kind === 'interval' || r.kind === 'daily') continue; // yang berulang tiap jam/hari cukup di "Hari ini"
+    const later = occurrences(r, eod, eom, 200);
+    if (later.length) month.push({ ...base(r), at: later[0].toISOString(), count: later.length });
+  }
+  today.sort((a, b) => (a.done - b.done) || (new Date(a.at) - new Date(b.at)));
+  month.sort((a, b) => new Date(a.at) - new Date(b.at));
+  // tenggat Program Kerja divisi sendiri bulan ini (belum selesai)
+  const deadlines = [];
+  for (const o of orgs) {
+    try {
+      const { data } = await sb.from('ag_rows').select('data').eq('org_id', o.org_id).eq('tbl', 'program');
+      const divs = o.divisi || [];
+      (data || []).forEach(({ data: d }) => {
+        const t = d?.Tenggat?.v, div = d?.Divisi?.d || '', st = d?.Status?.d || 'Belum mulai';
+        if (!t || st === 'Selesai') return;
+        if (divs.length ? !divs.includes(div) : o.role !== 'admin') return;
+        if (t < ymdOf(now) || t > ymdOf(eom)) return;
+        deadlines.push({ program: d?.Program?.d || '', divisi: div, tenggat: t, status: st, progres: Number(d?.['Progres (%)']?.v) || 0 });
+      });
+    } catch (_) {}
+  }
+  deadlines.sort((a, b) => a.tenggat.localeCompare(b.tenggat));
+  const o = orgs[0] || {};
+  const nama = o.member_nama || email().split('@')[0];
+  const jabatan = o.member_jabatan || (o.role === 'admin' && !(o.divisi || []).length ? 'Admin' : (o.divisi || []).join(' · '));
+  return { salam: salamOf(now), nama, jabatan, org: o.nama || '', now: now.toISOString(), bulan: BLN[now.getMonth()],
+    today, month, deadlines: deadlines.slice(0, 8), deadlineMore: Math.max(0, deadlines.length - 8) };
+}
+let greeting = false;
+async function greet(manual) {
+  if (!user || greeting) return;
+  if (greetWin) { greetWin.show(); greetWin.focus(); return; }
+  greeting = true;
+  try {
+    const data = await buildGreeting();
+    cfg.lastGreet = ymdOf(new Date()); saveCfg();
+    greetWin = new BrowserWindow({
+      width: 560, height: 680, frame: false, transparent: true, resizable: false, maximizable: false, show: false, center: true,
+      alwaysOnTop: !manual, skipTaskbar: false, title: 'Aventra Agenda — ' + data.salam.text, icon: asset('icon.png'),
+      webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
+    });
+    greetWin.loadFile(win('greet.html'));
+    greetWin.webContents.once('did-finish-load', () => { greetWin.webContents.send('greet:data', data); greetWin.show(); if (!manual) setTimeout(() => greetWin && greetWin.setAlwaysOnTop(false), 4000); });
+    greetWin.on('closed', () => { greetWin = null; });
+  } finally { greeting = false; }
+}
+ipcMain.handle('greet:close', () => { if (greetWin) greetWin.close(); });
+ipcMain.handle('greet:panel', () => { if (greetWin) greetWin.close(); showPanel(); });
+function greetIfNewDay() { if (user && cfg.lastGreet !== ymdOf(new Date())) setTimeout(() => greet(false), 3000); }
 
 /* ---------------- popup pojok kanan bawah ---------------- */
 const POP_W = 420, POP_H = 270;
@@ -377,7 +460,7 @@ ipcMain.handle('login:submit', async (_e, f) => {
     if (!o.error && !(o.data || []).length) { await sb.auth.signOut({ scope: 'local' }); user = null; return { ok: false, msg: 'Akun ini belum didaftarkan admin di menu Anggota.' }; }
     startLoop(); updateTray();
     const o2 = (o.data || [])[0];
-    setTimeout(() => { if (loginWin) loginWin.close(); showPanel(); }, 1400);
+    setTimeout(() => { if (loginWin) loginWin.close(); greet(true); }, 1400);
     return { ok: true, nama: (o2 && o2.member_nama) || user.email };
   } catch (e) { return { ok: false, msg: 'Error: ' + (e.message || e) }; }
 });
@@ -461,6 +544,8 @@ app.whenReady().then(async () => {
   }
   updateTray();
   if (user) startLoop(); else openLogin();
+  // komputer baru dinyalakan (aplikasi dibuka otomatis oleh Windows) -> sapaan + agenda
+  if (user && process.argv.includes('--hidden') && !process.argv.includes('--updated')) setTimeout(() => greet(false), 4000);
   if (user && !process.argv.includes('--hidden') && app.isPackaged) showPanel();
   ensurePopup();
   if (process.argv.includes('--updated')) {
@@ -468,8 +553,8 @@ app.whenReady().then(async () => {
     if (Notification.isSupported()) new Notification({ title: 'Aventra Agenda diperbarui', body: 'Sekarang versi ' + APP_VER + '. Klik ikon di pojok kanan bawah untuk membuka pengingat.', icon: asset('icon.png') }).show();
   }
   Updater.start(() => { updateTray(); if (panelWin) panelWin.webContents.send('update:status', Updater.info()); });
-  powerMonitor.on('resume', () => setTimeout(checkDue, 5000));
-  powerMonitor.on('unlock-screen', () => checkDue());
+  powerMonitor.on('resume', () => { setTimeout(checkDue, 5000); greetIfNewDay(); });
+  powerMonitor.on('unlock-screen', () => { checkDue(); greetIfNewDay(); });
 });
 app.on('second-instance', () => (user ? showPanel() : openLogin()));
 app.on('window-all-closed', () => { /* tetap jalan di tray */ });
