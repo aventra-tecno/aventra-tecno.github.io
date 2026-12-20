@@ -1,7 +1,7 @@
 {
   "name": "aventra-agenda-desktop",
   "productName": "Aventra Agenda",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "Aventra Agenda untuk Windows: pengingat rapat & program kerja di pojok kanan bawah",
   "main": "main.js",
   "author": "Akhmad Janni",

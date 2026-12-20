@@ -24,6 +24,14 @@ const win = (f) => path.join(__dirname, 'windows', f);
 
 /* ---------------- konfigurasi & sesi (%APPDATA%\Aventra Agenda) ---------------- */
 const cfgFile = () => path.join(app.getPath('userData'), 'config.json');
+// catatan kejadian untuk melacak masalah: %APPDATA%\Aventra Agenda\agenda.log
+function log(...a) {
+  try {
+    const f = path.join(app.getPath('userData'), 'agenda.log');
+    if (fs.existsSync(f) && fs.statSync(f).size > 300000) fs.renameSync(f, f + '.old');
+    fs.appendFileSync(f, new Date().toLocaleString('sv-SE') + '  ' + a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ') + '\n');
+  } catch (_) {}
+}
 const sessFile = () => path.join(app.getPath('userData'), 'session.json');
 function readJson(f, fb) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return fb; } }
 function writeJson(f, d) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(d, null, 2)); }
@@ -263,7 +271,7 @@ function occurrences(r, from, to, max) {
   return out;
 }
 async function buildGreeting() {
-  for (let i = 0; i < 6; i++) { try { await fetchAll(); break; } catch (_) { await new Promise((ok) => setTimeout(ok, 5000)); } }
+  for (let i = 0; i < 24; i++) { try { await fetchAll(); break; } catch (e) { if (i === 0) log('sapaan: menunggu jaringan…', e.message || String(e)); await new Promise((ok) => setTimeout(ok, 5000)); } }
   const now = new Date();
   const sod = new Date(now); sod.setHours(0, 0, 0, 0);
   const eod = new Date(now); eod.setHours(23, 59, 59, 999);
@@ -315,6 +323,7 @@ async function greet(manual) {
   try {
     const data = await buildGreeting();
     cfg.lastGreet = ymdOf(new Date()); saveCfg();
+    log('sapaan tampil', { manual: !!manual, hariIni: data.today.length, bulanIni: data.month.length, tenggat: data.deadlines.length });
     greetWin = new BrowserWindow({
       width: 560, height: 680, frame: false, transparent: true, resizable: false, maximizable: false, show: false, center: true,
       alwaysOnTop: !manual, skipTaskbar: false, title: 'Aventra Agenda — ' + data.salam.text, icon: asset('icon.png'),
@@ -328,6 +337,21 @@ async function greet(manual) {
 ipcMain.handle('greet:close', () => { if (greetWin) greetWin.close(); });
 ipcMain.handle('greet:panel', () => { if (greetWin) greetWin.close(); showPanel(); });
 function greetIfNewDay() { if (user && cfg.lastGreet !== ymdOf(new Date())) setTimeout(() => greet(false), 3000); }
+// pulihkan login tersimpan; saat komputer baru menyala internet sering belum siap, jadi dicoba ulang dulu
+async function restoreSession() {
+  const hasSaved = (() => { try { return Object.keys(readJson(sessFile(), {})).length > 0; } catch (_) { return false; } })();
+  for (let i = 0; i < 18; i++) {
+    if (!cfg.supabaseUrl || !cfg.anonKey) await syncRemoteConfig();
+    if (cfg.supabaseUrl && cfg.anonKey) {
+      try { if (!sb) makeClient(); const { data } = await sb.auth.getSession(); user = data.session?.user || null; } catch (e) { user = null; }
+    }
+    if (user || !hasSaved) break;
+    if (i === 0) log('login tersimpan belum bisa dipulihkan (jaringan belum siap?), mencoba lagi…');
+    await new Promise((ok) => setTimeout(ok, 5000));
+  }
+  log(user ? 'login dipulihkan: ' + email() : 'belum login');
+  return user;
+}
 
 /* ---------------- popup pojok kanan bawah ---------------- */
 const POP_W = 420, POP_H = 270;
@@ -460,6 +484,7 @@ ipcMain.handle('login:submit', async (_e, f) => {
     if (!o.error && !(o.data || []).length) { await sb.auth.signOut({ scope: 'local' }); user = null; return { ok: false, msg: 'Akun ini belum didaftarkan admin di menu Anggota.' }; }
     startLoop(); updateTray();
     const o2 = (o.data || [])[0];
+    log('login', user.email);
     setTimeout(() => { if (loginWin) loginWin.close(); greet(true); }, 1400);
     return { ok: true, nama: (o2 && o2.member_nama) || user.email };
   } catch (e) { return { ok: false, msg: 'Error: ' + (e.message || e) }; }
@@ -534,19 +559,23 @@ ipcMain.handle('app:switchAccount', () => { hidePanel(); openLogin(); });
 /* ---------------- start ---------------- */
 app.whenReady().then(async () => {
   // pembaruan yang sudah terunduh dipasang saat aplikasi dibuka (mis. saat Windows menyala)
-  if (await Updater.installPendingOnStart()) return;
+  if (await Updater.installPendingOnStart()) { log('memasang pembaruan saat mulai, aplikasi dibuka ulang oleh installer'); return; }
   loadCfg();
+  const args = process.argv.slice(1);
+  const boot = args.includes('--hidden'), updated = args.includes('--updated');
+  log('aplikasi mulai v' + APP_VER, { argumen: args.filter((a) => a.startsWith('--')), uptimeMenit: Math.round(os.uptime() / 60), sapaanTerakhir: cfg.lastGreet || '-' });
   applyAutostart();
   createTray();
   await syncRemoteConfig();
-  if (cfg.supabaseUrl && cfg.anonKey) {
-    try { makeClient(); const { data } = await sb.auth.getSession(); user = data.session?.user || null; } catch (_) { user = null; }
-  }
+  await restoreSession();
   updateTray();
   if (user) startLoop(); else openLogin();
-  // komputer baru dinyalakan (aplikasi dibuka otomatis oleh Windows) -> sapaan + agenda
-  if (user && process.argv.includes('--hidden') && !process.argv.includes('--updated')) setTimeout(() => greet(false), 4000);
-  if (user && !process.argv.includes('--hidden') && app.isPackaged) showPanel();
+  // sapaan: saat Windows menyala (juga bila sekalian memasang update), atau pertama kali aplikasi jalan hari ini
+  const today = ymdOf(new Date());
+  const sudah = cfg.lastGreet === today;
+  if (user && ((boot && !(updated && sudah)) || !sudah)) setTimeout(() => greet(false), 4000);
+  else log('sapaan dilewati', { boot, updated, sudahHariIni: sudah, login: !!user });
+  if (user && !boot && app.isPackaged && sudah) showPanel();
   ensurePopup();
   if (process.argv.includes('--updated')) {
     Updater.cleanup();
