@@ -66,13 +66,19 @@ $('#meBack').onclick = () => go('list');
 $('#detBack').onclick = () => go('list');
 
 /* ---------- data ---------- */
+let LASTSIG = '';
 async function load(showSpinner, silent) {
   LOADING = true;
-  const rb = $('#btnRefresh'); rb.classList.add('spin');
+  const rb = $('#btnRefresh'); if (!silent) rb.classList.add('spin');
   if (showSpinner) $('#list').replaceChildren(h('div', { class: 'empty' }, [h('div', { class: 'spinner' })]));
   const d = await api.invoke('panel:data');
   rb.classList.remove('spin'); LOADING = false;
   if (!d.ok) { if (!silent) $('#list').replaceChildren(h('div', { class: 'errbox', text: 'Gagal memuat: ' + d.msg })); return; }
+  // muat ulang otomatis (tiap 30 dtk): kalau isinya sama, jangan gambar ulang -> tidak berkedip
+  const sig = JSON.stringify([d.reminders, d.states, d.orgs, new Date().getMinutes()]);
+  const same = sig === LASTSIG; LASTSIG = sig;
+  if (silent && same && DATA) return;
+  $('#list').classList.toggle('noanim', !!silent && !!DATA);
   DATA = d;
   $('#avatarTxt').textContent = initials(myName());
   $('#btnMe').title = 'Akun: ' + myName();
