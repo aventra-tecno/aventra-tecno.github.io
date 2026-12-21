@@ -187,6 +187,44 @@
   function soundInfo(id) { return SOUNDS.find((x) => x[0] === id) || SOUNDS[0]; }
 
   const api = { computeNext, describe, fmtDate, DAYS, pickDue, SOUNDS, soundInfo };
+  /* ---- teks yang mudah dipahami untuk pengingat ----
+     waktu (kapan) dipisah dari keterangan (apa & untuk siapa) */
+  var KAT_LABEL = { rapat: 'Rapat', program: 'Program kerja', lainnya: 'Pengingat' };
+  function friendly(r) {
+    var auto = r.source === 'auto', title = String(r.title || ''), what = title, typ = KAT_LABEL[r.kategori] || 'Pengingat';
+    var list = typ, now = typ;
+    if (auto) {
+      var i = title.indexOf(': '), pre = (i > 0 ? title.slice(0, i) : '').toLowerCase();
+      if (i > 0) what = title.slice(i + 2);
+      typ = /langkah/.test(pre) ? 'Langkah kerja' : /goal/.test(pre) ? 'Goal 2027' : 'Program 2027';
+      var obj = typ === 'Langkah kerja' ? 'langkah kerja' : typ === 'Goal 2027' ? 'goal' : 'program';
+      var k = r.auto_key || '';
+      if (k === 'tenggat-7') { list = 'Seminggu sebelum batas waktu'; now = 'Seminggu lagi batas waktu ' + obj; }
+      else if (k === 'tenggat-1') { list = 'Sehari sebelum batas waktu'; now = 'Besok batas waktu ' + obj; }
+      else if (k === 'tenggat-0') { list = 'Batas waktu ' + obj; now = 'Hari ini batas waktu ' + obj; }
+      else if (k === 'mulai') { list = 'Mulai dijalankan'; now = typ === 'Program 2027' ? 'Program mulai dijalankan bulan ini' : 'Goal mulai dijalankan hari ini'; }
+      else if (k === 'selesai') { list = 'Target selesai'; now = 'Goal ditargetkan selesai hari ini'; }
+    }
+    var untuk = [];
+    if (r.target === 'Semua') untuk.push('Semua divisi'); else if (r.target) untuk.push('Divisi ' + r.target);
+    if (r.target_pic) untuk.push('PIC ' + r.target_pic);
+    return { auto: auto, what: what, typ: typ, list: list, now: now, untuk: untuk.join(' · ') };
+  }
+  function relDay(d, from) {
+    if (!d) return '';
+    var a = new Date(from || Date.now()); a.setHours(0, 0, 0, 0);
+    var b = new Date(d); b.setHours(0, 0, 0, 0);
+    var n = Math.round((b - a) / 86400000);
+    if (n === 0) return 'Hari ini'; if (n === 1) return 'Besok'; if (n === -1) return 'Kemarin';
+    if (n < 0) return Math.abs(n) + ' hari lalu';
+    if (n < 7) return n + ' hari lagi';
+    if (n < 31) return Math.round(n / 7) + ' minggu lagi';
+    return Math.round(n / 30) + ' bulan lagi';
+  }
+  function fmtDay(d) { return d ? new Date(d).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '-'; }
+  function fmtTime(d) { return d ? new Date(d).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(':', '.') : ''; }
+  api.friendly = friendly; api.relDay = relDay; api.fmtDay = fmtDay; api.fmtTime = fmtTime;
+
   if (typeof module !== 'undefined') module.exports = api;
   else root.Sched = api;
 })(this);

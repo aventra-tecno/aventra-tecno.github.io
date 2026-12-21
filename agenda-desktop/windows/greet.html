@@ -1,9 +1,10 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8" /><title>Aventra Agenda</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; style-src 'self' file: 'unsafe-inline'; script-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:" />
+<link rel="stylesheet" href="fonts.css" />
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: #23263F; user-select: none; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font-family: var(--f-sans); color: #23263F; user-select: none; }
   .win { position: absolute; inset: 10px; border-radius: 20px; overflow: hidden; background: #F4F5F9; display: flex; flex-direction: column;
     box-shadow: 0 22px 60px rgba(20,23,63,.38), 0 0 0 1px rgba(20,23,63,.08); opacity: 0; transform: translateY(14px) scale(.98); transition: opacity .35s, transform .45s cubic-bezier(.2,.8,.2,1); }
   .win.in { opacity: 1; transform: none; }
@@ -22,7 +23,7 @@
   .x { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border-radius: 9px; border: 0; background: rgba(255,255,255,.14); color: #fff; font-size: 15px; cursor: pointer; -webkit-app-region: no-drag; z-index: 2; }
   .x:hover { background: rgba(255,255,255,.3); }
   .date { position: relative; font-size: 12.5px; letter-spacing: .04em; opacity: .9; }
-  .hello { position: relative; font-family: Cambria, Georgia, serif; font-size: 30px; font-weight: 600; margin: 6px 0 4px; line-height: 1.15; max-width: 380px; }
+  .hello { position: relative; font-family: var(--f-serif); font-size: 30px; font-weight: 600; margin: 6px 0 4px; line-height: 1.15; max-width: 380px; }
   .who { position: relative; display: inline-flex; gap: 8px; align-items: center; font-size: 12.5px; font-weight: 600; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.22); border-radius: 999px; padding: 4px 12px; }
   .msg { position: relative; margin-top: 14px; font-size: 13.5px; line-height: 1.5; opacity: .95; max-width: 420px; }
 
@@ -32,7 +33,7 @@
   .sec { margin-bottom: 16px; animation: up .4s both; }
   .sec:nth-child(2) { animation-delay: .08s; } .sec:nth-child(3) { animation-delay: .16s; }
   @keyframes up { from { opacity: 0; transform: translateY(8px); } }
-  .sh { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: #6E7088; margin: 0 2px 8px; }
+  .sh { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: #6E7088; margin: 0 2px 8px; }
   .sh em { font-style: normal; background: #E9EAF2; border-radius: 10px; padding: 0 8px; font-size: 10.5px; }
   .sh.today { color: #B8924A; } .sh.today em { background: #F7F1E5; color: #8A6A2E; }
   .card { background: #fff; border: 1px solid #E6E7EF; border-radius: 14px; overflow: hidden; }
@@ -40,12 +41,13 @@
   .row:last-child { border-bottom: 0; }
   .row.done { opacity: .5; }
   .when { width: 62px; flex: none; text-align: center; }
-  .when b { display: block; font-family: Cambria, Georgia, serif; font-size: 17px; color: #14173F; }
+  .when b { display: block; font-family: var(--f-serif); font-size: 17px; color: #14173F; }
   .when small { color: #6E7088; font-size: 11px; }
   .what { flex: 1; min-width: 0; }
   .what b { display: block; font-size: 13.5px; color: #14173F; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .what i { display: block; font-style: normal; font-size: 11px; color: #9A7533; letter-spacing: .01em; margin-bottom: 1px; }
   .what small { color: #6E7088; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
-  .pill { flex: none; font-size: 10.5px; font-weight: 700; border-radius: 20px; padding: 3px 9px; }
+  .pill { flex: none; font-size: 10.5px; font-weight: 600; border-radius: 20px; padding: 3px 9px; }
   .pill.rapat { background: #E4ECFB; color: #2F5BB7; } .pill.program { background: #E3F3EA; color: #2E7D57; } .pill.lainnya { background: #F7F1E5; color: #8A6A2E; }
   .pill.late { background: #FBE6E4; color: #C0504A; }
   .bar { height: 5px; background: #EEEFF4; border-radius: 5px; margin-top: 5px; overflow: hidden; } .bar i { display: block; height: 100%; background: linear-gradient(90deg, #1E2266, #7F84C2); }
@@ -55,10 +57,10 @@
   /* bawah */
   .ft { flex: none; display: flex; gap: 10px; align-items: center; padding: 12px 20px 16px; }
   .brand { display: flex; align-items: center; gap: 6px; margin-right: auto; }
-  .brand img { height: 15px; } .brand span { font-size: 8.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; padding: 2px 6px; border-radius: 999px; background: #D4B57A; color: #14173F; }
+  .brand img { height: 15px; } .brand span { font-size: 8.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; padding: 2px 6px; border-radius: 999px; background: #D4B57A; color: #14173F; }
   .ghost { height: 42px; border: 1px solid #E6E7EF; background: #fff; color: #1E2266; border-radius: 12px; padding: 0 16px; font: inherit; font-weight: 600; cursor: pointer; }
   .ghost:hover { background: #F7F8FC; }
-  .go { height: 42px; border: 0; border-radius: 12px; padding: 0 20px; font: inherit; font-weight: 700; color: #fff; cursor: pointer;
+  .go { height: 42px; border: 0; border-radius: 12px; padding: 0 20px; font: inherit; font-weight: 600; color: #fff; cursor: pointer;
     background: linear-gradient(135deg, #C9A35C, #B8924A); box-shadow: 0 8px 18px rgba(184,146,74,.35); }
   .go:hover { filter: brightness(1.05); }
 </style></head>
@@ -112,7 +114,7 @@
       const t = new Date(x.at);
       c1.appendChild(h('div', 'row' + (x.done ? ' done' : ''), null, [
         h('div', 'when', null, [h('b', null, hm(t)), h('small', null, x.done ? 'selesai' : (x.count > 1 ? 'berikutnya' : 'hari ini'))]),
-        h('div', 'what', null, [h('b', null, x.title), h('small', null, [x.target, x.count > 1 ? x.count + '× hari ini' : '', x.lokasi && '📍 ' + x.lokasi, x.org].filter(Boolean).join(' · '))]),
+        h('div', 'what', null, [x.kind ? h('i', null, x.kind) : null, h('b', null, x.title), h('small', null, [x.target, x.count > 1 ? x.count + '× hari ini' : '', x.lokasi && '📍 ' + x.lokasi, x.org].filter(Boolean).join(' · '))]),
         h('span', 'pill ' + x.kategori, KAT[x.kategori] || 'Lainnya'),
       ]));
     });
@@ -125,7 +127,7 @@
       const t = new Date(x.at);
       c2.appendChild(h('div', 'row', null, [
         h('div', 'when', null, [h('b', null, String(t.getDate())), h('small', null, t.toLocaleDateString('id-ID', { weekday: 'short' }) + ' ' + hm(t))]),
-        h('div', 'what', null, [h('b', null, x.title), h('small', null, [x.target, x.count > 1 ? x.count + '× lagi bulan ini' : '', x.org].filter(Boolean).join(' · '))]),
+        h('div', 'what', null, [x.kind ? h('i', null, x.kind) : null, h('b', null, x.title), h('small', null, [x.target, x.count > 1 ? x.count + '× lagi bulan ini' : '', x.org].filter(Boolean).join(' · '))]),
         h('span', 'pill ' + x.kategori, KAT[x.kategori] || 'Lainnya'),
       ]));
     });

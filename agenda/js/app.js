@@ -1,7 +1,7 @@
 /* Aventra Agenda · inti aplikasi: koneksi Supabase, login, organisasi, simpan data, menu */
 var CFG = null, SB = null, SESSION = null, ORGS = [], ORG = null, ME = null, USER = null;
 var D = null, TAB = 'pengingat', F = { div: 'Semua', goal: 'Semua', p26div: 'Semua', jdiv: 'Semua' };
-var APP_VERSION = '1.4.0';
+var APP_VERSION = '1.5.0';
 var TABLE_KEYS = ['program', 'goals', 'kpi', 'p26', 'renstra', 'renja', 'kpiDiv', 'steps', 'effJob', 'effBlock', 'effAns'];
 
 var ICON = {

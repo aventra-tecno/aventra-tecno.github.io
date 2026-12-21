@@ -1,0 +1,5 @@
+/* Huruf premium (lisensi SIL OFL, file di assets/fonts) */
+@font-face { font-family: 'Fraunces'; src: url('../assets/fonts/fraunces.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Fraunces'; src: url('../assets/fonts/fraunces-italic.woff2') format('woff2'); font-weight: 100 900; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Plus Jakarta Sans'; src: url('../assets/fonts/jakarta.woff2') format('woff2'); font-weight: 200 800; font-style: normal; font-display: swap; }
+:root { --f-sans: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif; --f-serif: 'Fraunces', Cambria, Georgia, serif; }

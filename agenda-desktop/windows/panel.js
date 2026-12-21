@@ -143,17 +143,21 @@ function renderList() {
   $('#list').replaceChildren(...out);
 }
 function itemCard(x, i) {
-  const r = x.r, o = orgOf(r.org_id);
-  const meta = [r.tgt || (r.target === 'Semua' ? 'Semua divisi' : r.target), r.source === 'auto' ? '⚙ otomatis' : Sched.describe(r).replace(/^Sekali · .*$/, 'Sekali')];
-  if (DATA.me.orgs.length > 1 && o) meta.unshift(o.nama);
-  return h('div', { class: 'item k-' + r.kategori + (x.t ? '' : ' off'), style: 'animation-delay:' + Math.min(i, 8) * 25 + 'ms', onclick: () => (r.can_manage ? openForm(r) : openDetail(r)) }, [
+  const r = x.r, o = orgOf(r.org_id), f = Sched.friendly(r);
+  const info = [f.typ !== f.list ? f.typ : '', f.untuk ? 'untuk ' + f.untuk : ''].filter(Boolean);
+  if (DATA.me.orgs.length > 1 && o) info.unshift(o.nama);
+  if (!f.auto && r.kind !== 'once') info.push(Sched.describe(r).split(' · ')[0]);
+  return h('div', { class: 'item k-' + r.kategori + (f.auto ? ' auto' : '') + (x.t ? '' : ' off'), style: 'animation-delay:' + Math.min(i, 8) * 25 + 'ms', onclick: () => (r.can_manage ? openForm(r) : openDetail(r)) }, [
+    // waktu
     h('div', { class: 'it-top' }, [
       h('span', { class: 'time', text: x.t ? hm(x.t) : '—' }),
       h('span', { class: 'day', text: x.t ? dayLabel(x.t) : (r.last_run_at ? 'terakhir ' + dayLabel(new Date(r.last_run_at)) : 'nonaktif') }),
-      h('span', { class: 'pill ' + r.kategori, text: KAT[r.kategori] || 'Lainnya' }),
+      x.t && dayLabel(x.t) !== Sched.relDay(x.t) ? h('span', { class: 'rel', text: Sched.relDay(x.t) }) : null,
     ]),
-    h('div', { class: 'it-title', text: r.title }),
-    h('div', { class: 'it-meta' }, [h('span', { text: meta.join(' · ') }), r.lokasi ? h('span', { class: 'lok', text: '📍 ' + r.lokasi }) : null]),
+    // keterangan
+    h('div', { class: 'it-kind', text: f.list }),
+    h('div', { class: 'it-title', text: f.what }),
+    h('div', { class: 'it-meta' }, [info.length ? h('span', { text: info.join(' · ') }) : null, r.lokasi ? h('span', { class: 'lok', text: '📍 ' + r.lokasi }) : null]),
     x.snoozed ? h('span', { class: 'snz', text: '⏸ Ditunda' }) : null,
   ]);
 }
@@ -163,7 +167,7 @@ function openDetail(r) {
   const x = whenOf(r);
   $('#detail').replaceChildren(
     h('span', { class: 'pill ' + r.kategori, style: 'margin:0', text: KAT[r.kategori] || 'Lainnya' }),
-    h('div', { class: 'det-title', text: r.title }),
+    h('div', { class: 'det-title', text: Sched.friendly(r).what }),
     h('div', { class: 'sec' }, [
       kv('Berikutnya', x.t ? dayLabel(x.t) + ', ' + hm(x.t) : 'Tidak ada'),
       kv('Jadwal', Sched.describe(r)), kv('Untuk', r.tgt || (r.target === 'Semua' ? 'Semua divisi' : r.target)),

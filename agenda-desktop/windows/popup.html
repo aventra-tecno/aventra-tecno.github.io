@@ -3,29 +3,30 @@
 <head>
 <meta charset="UTF-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; media-src 'self' file:" />
+<link rel="stylesheet" href="fonts.css" />
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; background: transparent; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; overflow: hidden; user-select: none; }
+  html, body { margin: 0; background: transparent; font: 14px/1.45 var(--f-sans); overflow: hidden; user-select: none; }
   .card { position: absolute; inset: 6px; background: #fff; border-radius: 14px; border: 1px solid #cbd5e1;
     box-shadow: 0 8px 28px rgba(15,23,42,.28); display: flex; flex-direction: column; overflow: hidden;
     transform: translateY(20px); opacity: 0; transition: .25s ease-out; }
   .card.in { transform: none; opacity: 1; }
   .head { background: radial-gradient(120% 140% at 0% 0%, #272C7A 0%, #14173F 70%); color: #fff; padding: 8px 12px; display: flex; align-items: center; gap: 8px; -webkit-app-region: drag; }
   .head .bell { font-size: 16px; animation: ring 1s ease-in-out 3; display: inline-block; }
-  .head .lbl { font-weight: 700; flex: 1; font-size: 11.5px; color: #D4B57A; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .head .lbl { font-weight: 500; flex: 1; font-size: 12px; color: #E8D3A6; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .head .tm { opacity: .85; font-size: 12px; }
-  .head .open { -webkit-app-region: no-drag; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); color: #fff; font-size: 11.5px; font-weight: 700; border-radius: 7px; padding: 3px 8px; cursor: pointer; }
+  .head .open { -webkit-app-region: no-drag; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); color: #fff; font-size: 11.5px; font-weight: 500; border-radius: 7px; padding: 3px 8px; cursor: pointer; }
   .head .open:hover { background: #D4B57A; color: #14173F; border-color: #D4B57A; }
   .head .x { -webkit-app-region: no-drag; background: none; border: 0; color: #fff; font-size: 16px; cursor: pointer; padding: 0 2px; }
   .body { padding: 12px 14px 6px; flex: 1; min-height: 0; }
-  .title { font-family: Cambria, Georgia, serif; font-size: 18px; font-weight: 700; color: #0f172a; word-wrap: break-word;
+  .title { font-family: var(--f-serif); font-size: 19px; font-weight: 500; color: #14173F; letter-spacing: -.005em; word-wrap: break-word;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .note { color: #334155; margin-top: 4px; white-space: pre-wrap;
+  .note { color: #4A4E6E; font-size: 12.5px; margin-top: 4px; white-space: pre-wrap;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .lok { color: #1E2266; font-weight: 600; font-size: 13px; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: default; }
   .lok.link { color: #2F5BB7; text-decoration: underline; cursor: pointer; }
   .acts { display: flex; gap: 6px; padding: 8px 12px 12px; align-items: center; }
-  button.b { border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; padding: 7px 10px; font: inherit; font-weight: 600; cursor: pointer; color: #0f172a; }
+  button.b { border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; padding: 7px 10px; font: inherit; font-weight: 500; cursor: pointer; color: #0f172a; }
   button.b:hover { background: #f1f5f9; }
   button.ok { background: #2E7D57; color: #fff; border-color: #2E7D57; flex: 1; }
   button.ok:hover { background: #276b4a; }

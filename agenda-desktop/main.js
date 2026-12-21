@@ -124,13 +124,13 @@ function updateTray() {
   let tip = 'Aventra Agenda';
   if (!user) tip += ' — belum login';
   else if (cfg.paused) tip += ' — dijeda';
-  else if (nx) tip += `\nBerikutnya: ${nx.r.title}\n${Sched.fmtDate(nx.t)}`;
+  else if (nx) tip += `\nBerikutnya: ${Sched.friendly(nx.r).what}\n${Sched.fmtDate(nx.t)}`;
   else tip += ' — tidak ada jadwal';
   tray.setToolTip(tip.slice(0, 127));
   const org = orgs[0];
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: user ? `${email()}${org ? ' · ' + (org.role === 'admin' ? 'Admin' : (org.divisi || []).join(', ')) : ''}` : 'Belum login', enabled: false },
-    { label: nx && user ? `Berikutnya: ${nx.r.title} · ${Sched.fmtDate(nx.t)}`.slice(0, 90) : 'Tidak ada jadwal berikutnya', enabled: false },
+    { label: nx && user ? `Berikutnya: ${Sched.friendly(nx.r).what} · ${Sched.fmtDate(nx.t)}`.slice(0, 90) : 'Tidak ada jadwal berikutnya', enabled: false },
     { label: lastError ? `⚠ ${lastError}`.slice(0, 90) : (lastCheck ? `Cek terakhir ${lastCheck.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}` : 'Belum cek'), enabled: false },
     { type: 'separator' },
     { label: 'Pengingat saya', click: () => showPanel(), enabled: !!user },
@@ -286,7 +286,7 @@ async function buildGreeting() {
   const eom = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
   const mine = reminders.filter(forMe);
   const orgName = (id) => (orgs.find((o) => o.org_id === id) || {}).nama || '';
-  const base = (r) => ({ title: r.title, kategori: r.kategori, target: tgtLabel(r), lokasi: r.lokasi || '', auto: r.source === 'auto', org: orgs.length > 1 ? orgName(r.org_id) : '' });
+  const base = (r) => { const f = Sched.friendly(r); return { title: f.what, kind: f.list, kategori: r.kategori, target: [f.typ !== f.list ? f.typ : '', f.untuk ? 'untuk ' + f.untuk : ''].filter(Boolean).join(' · '), lokasi: r.lokasi || '', auto: r.source === 'auto', org: orgs.length > 1 ? orgName(r.org_id) : '' }; };
   const today = [], month = [];
   for (const r of mine) {
     if (!r.active && r.kind !== 'once') continue;
@@ -385,11 +385,13 @@ function popupPayload() {
   if (!current) return null;
   const { r, lateMin, test } = current;
   const org = orgs.find((o) => o.org_id === r.org_id);
-  const meta = [r.source === 'auto' ? 'Otomatis' : (KAT[r.kategori] || 'Pengingat'), tgtLabel(r)];
+  const f = Sched.friendly(r);
+  const meta = [f.now];
   if (orgs.length > 1 && org) meta.unshift(org.nama);
   const late = lateMin >= 5 ? 'Terlambat ' + (lateMin >= 60 ? Math.round(lateMin / 60) + ' jam' : lateMin + ' menit') + ' (PC tadi mati/tidur)' : '';
   const sid = r.sound || (org && org.org_sound) || (orgs[0] && orgs[0].org_sound) || 'bawaan';
-  return { title: r.title, note: r.note || '', lokasi: r.lokasi || '', meta: test ? 'Uji coba' : meta.join(' · '), late, waiting: queue.length, sound: Sched.soundInfo(sid)[2],
+  const note = [f.typ !== f.now ? f.typ + (f.untuk ? ' · untuk ' + f.untuk : '') : (f.untuk ? 'Untuk ' + f.untuk : ''), f.auto ? '' : (r.note || '')].filter(Boolean).join('\n');
+  return { title: f.what, note, lokasi: r.lokasi || '', meta: test ? 'Uji coba' : meta.join(' · '), late, waiting: queue.length, sound: Sched.soundInfo(sid)[2],
     time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) };
 }
 function showNext() {

@@ -80,7 +80,9 @@ function vPengingat(app) {
       var cnt = items.filter(function (y) { return (y.t ? y.t.getFullYear() * 100 + y.t.getMonth() : 0) === key; }).length;
       var isNow = x.t && x.t.getFullYear() === now.getFullYear() && x.t.getMonth() === now.getMonth();
       var lab = x.t ? BULAN_PANJANG[x.t.getMonth()].toUpperCase() + (x.t.getFullYear() !== now.getFullYear() ? ' ' + x.t.getFullYear() : '') + (isNow ? ' · BULAN INI' : '') : 'TANPA JADWAL';
-      app.appendChild(el('div', { class: 'mon-title' + (isNow ? ' now' : '') }, [lab, el('em', { text: cnt + ' pengingat' })]));
+      app.appendChild(el('div', { class: 'mon-title' + (isNow ? ' now' : '') }, [el('span', { class: 'mon-name', text: x.t ? BULAN_PANJANG[x.t.getMonth()] : 'Tanpa jadwal' }),
+        x.t && x.t.getFullYear() !== now.getFullYear() ? el('span', { class: 'mon-year', text: String(x.t.getFullYear()) }) : null, isNow ? el('span', { class: 'mon-year', text: 'bulan ini' }) : null,
+        el('em', { text: cnt + ' pengingat' })]));
       wrap = el('div', { class: 'cards' }); app.appendChild(wrap);
     }
     wrap.appendChild(remCard(x.r));
@@ -95,28 +97,38 @@ function vPengingat(app) {
 
 function remCard(r) {
   var k = KATEGORI.filter(function (x) { return x[0] === r.kategori; })[0] || KATEGORI[2];
-  var st = REM_STATE[r.id] || {};
-  var nx;
-  if (st.snooze_until && new Date(st.snooze_until) > new Date()) nx = '⏸ Ditunda sampai ' + whenText(st.snooze_until);
-  else if (!r.active) nx = r.last_run_at ? '✔ Terakhir muncul ' + whenText(r.last_run_at) : 'Nonaktif';
-  else nx = r.next_run_at ? '⏭ ' + whenText(r.next_run_at) : 'Tidak ada jadwal lagi';
+  var st = REM_STATE[r.id] || {}, f = Sched.friendly(r);
+  var when = null, stat = '';
+  if (st.snooze_until && new Date(st.snooze_until) > new Date()) { when = st.snooze_until; stat = 'Ditunda'; }
+  else if (!r.active) { when = r.last_run_at; stat = r.last_run_at ? 'Sudah lewat' : 'Nonaktif'; }
+  else when = r.next_run_at;
+  var rel = when && r.active ? Sched.relDay(when) : stat;
+  var soon = when && r.active && (rel === 'Hari ini' || rel === 'Besok');
   var prog = r.row_id && D && D.program ? D.program.filter(function (p) { return p._row === r.row_id; })[0] : null;
-  var kids = [
-    el('div', { class: 'head' }, [el('span', { class: 'tag', text: tgtLabel(r) }), el('span', { style: 'display:flex;gap:6px' }, [r.source === 'auto' ? el('span', { class: 'pill s-wait', text: '⚙ Otomatis' }) : null, el('span', { class: 'pill ' + k[2], text: k[1] })])]),
-    el('div', { class: 'title', text: r.title }),
-    r.note ? el('div', { class: 'muted', style: 'white-space:pre-wrap;margin:-4px 0 8px', text: r.note }) : null,
-    el('div', { class: 'meta' }, [
-      el('div', null, [el('small', { text: 'Jadwal' }), Sched.describe(r)]),
-      el('div', null, [el('small', { text: 'Berikutnya' }), el('span', { class: r.active ? 'green' : 'muted', text: nx })]),
-      r.lokasi ? el('div', null, [el('small', { text: 'Tempat / link' }), /^https?:\/\//.test(r.lokasi) ? el('a', { href: r.lokasi, target: '_blank', rel: 'noopener', text: r.lokasi }) : r.lokasi]) : null,
-      prog ? el('div', null, [el('small', { text: 'Program' }), d(prog, 'Program')]) : null,
-      r.sound ? el('div', null, [el('small', { text: 'Suara' }), '🔊 ' + Sched.soundInfo(r.sound)[1]]) : null,
-      el('div', null, [el('small', { text: 'Dibuat oleh' }), r.created_by])
-    ])
-  ];
+  // 1) WAKTU — kapan pengingat muncul
+  var wbox = el('div', { class: 'rc-when' + (soon ? ' soon' : '') }, [
+    el('div', { class: 'rc-day', text: when ? Sched.fmtDay(when) : 'Tidak ada jadwal lagi' }),
+    el('div', { class: 'rc-time' }, [when ? el('span', { text: 'Pukul ' + Sched.fmtTime(when) }) : null, rel ? el('em', { text: rel }) : null])]);
+  // 2) KETERANGAN — apa & untuk siapa
+  var info = el('div', { class: 'rc-info' }, [
+    el('div', { class: 'rc-kind ' + k[0] }, [el('i'), f.list]),
+    el('div', { class: 'rc-title', text: f.what }),
+    el('div', { class: 'rc-for' }, [f.typ !== f.list ? el('span', { class: 'rc-typ', text: f.typ }) : null, f.untuk ? el('span', { text: 'Untuk ' + f.untuk }) : null])]);
+  var det = [];
+  if (!f.auto && r.note) det.push(el('div', { class: 'rc-note', text: r.note }));
+  var meta = [
+    f.auto ? null : el('div', null, [el('small', { text: 'Pengulangan' }), Sched.describe(r)]),
+    r.lokasi ? el('div', null, [el('small', { text: 'Tempat / link' }), /^https?:\/\//.test(r.lokasi) ? el('a', { href: r.lokasi, target: '_blank', rel: 'noopener', text: r.lokasi }) : r.lokasi]) : null,
+    prog && !f.auto ? el('div', null, [el('small', { text: 'Program' }), d(prog, 'Program')]) : null,
+    r.sound ? el('div', null, [el('small', { text: 'Suara' }), Sched.soundInfo(r.sound)[1]]) : null,
+    f.auto ? null : el('div', null, [el('small', { text: 'Dibuat oleh' }), r.created_by])
+  ].filter(Boolean);
+  if (meta.length) det.push(el('div', { class: 'meta rc-meta' }, meta));
+  var kids = [el('div', { class: 'rc-top' }, [wbox, f.auto ? el('span', { class: 'rc-auto', text: 'Otomatis' }) : null]), info].concat(det);
   if (r.source === 'auto') {
     var src = r.row_id && D ? ['program', 'goals', 'steps'].map(function (t) { return [t, (D[t] || []).filter(function (x) { return x._row === r.row_id; })[0]]; }).filter(function (x) { return x[1]; })[0] : null;
-    kids.push(el('div', { class: 'row-acts' }, [el('span', { class: 'muted', style: 'font-size:12px;align-self:center', text: 'Dibuat otomatis dari tanggal di ' + (src && src[0] === 'program' ? 'Program 2027' : 'Goals 2027') + '. Ubah tanggal/PIC di sana.' }),
+    kids.push(el('div', { class: 'row-acts' }, [
+
       src ? el('button', { class: 'btn ghost', text: 'Buka ' + (src[0] === 'program' ? 'program' : 'goal'), onclick: function () { if (src[0] === 'program') { F.div = d(src[1], 'Divisi') || 'Semua'; TAB = 'program'; } else { TAB = 'goals'; var gk = src[0] === 'goals' ? goalKey(d(src[1], 'Goals 2027')) : d(src[1], 'Goal'); (D.goals || []).forEach(function (g, i) { if (goalKey(d(g, 'Goals 2027')) === gk) GOAL_TAB = i; }); } render(); window.scrollTo(0, 0); } }) : null]));
   }
   if (canManageRem(r)) {
@@ -126,7 +138,7 @@ function remCard(r) {
       el('button', { class: 'btn ghost danger', text: 'Hapus', onclick: function () { delRem(r); } })
     ]));
   }
-  return el('div', { class: 'card pc' + (r.active ? '' : ' off') }, kids);
+  return el('div', { class: 'card pc remcard' + (r.active ? '' : ' off') }, kids);
 }
 
 async function toggleRem(r) {
@@ -372,16 +384,16 @@ function playSound(id) {
   try { CUR_AUDIO = new Audio('sound/' + info[2]); CUR_AUDIO.play().catch(function () { beep(); }); } catch (e) { beep(); }
 }
 function popMeta(it) {
-  var r = it.r, m = [r.source === 'auto' ? 'Otomatis' : (KAT_LABEL[r.kategori] || 'Pengingat'), tgtLabel(r)];
+  var r = it.r, f = Sched.friendly(r), m = [f.now];
   if (it.lateMin >= 5) m.push('terlambat ' + (it.lateMin >= 60 ? Math.round(it.lateMin / 60) + ' jam' : it.lateMin + ' menit'));
   return m.join(' · ');
 }
 async function osNotify(it) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  var r = it.r, body = [r.lokasi, r.note].filter(Boolean).join('\n') || popMeta(it);
+  var r = it.r, f = Sched.friendly(r), body = [popMeta(it), f.untuk ? 'Untuk: ' + f.untuk : '', r.lokasi, f.auto ? '' : r.note].filter(Boolean).join('\n');
   var opts = { body: body, tag: 'ag-' + r.id, renotify: true, requireInteraction: true, icon: 'img/icon-192.png', badge: 'img/icon-192.png' };
-  try { var reg = await navigator.serviceWorker.getRegistration(); if (reg) { await reg.showNotification('⏰ ' + r.title, opts); return; } } catch (e) {}
-  try { new Notification('⏰ ' + r.title, opts); } catch (e) {}
+  try { var reg = await navigator.serviceWorker.getRegistration(); if (reg) { await reg.showNotification('⏰ ' + f.what, opts); return; } } catch (e) {}
+  try { new Notification('⏰ ' + f.what, opts); } catch (e) {}
 }
 function showPop(it) { POPQ.push(it); osNotify(it); if (!POPCUR) nextPop(); else drawPop(); }
 function nextPop() {
@@ -393,14 +405,16 @@ function nextPop() {
   drawPop(); ov.style.display = 'flex';
   var sid = soundIdFor(POPCUR.r); playSound(sid);
   var n = 0; BEEP_T = setInterval(function () { if (++n <= 4) playSound(sid); else clearInterval(BEEP_T); }, 60000);
-  var f = false; TITLE_T = setInterval(function () { document.title = (f = !f) ? '⏰ ' + POPCUR.r.title : 'Aventra Agenda'; }, 1000);
+  var f = false; TITLE_T = setInterval(function () { document.title = (f = !f) ? '⏰ ' + Sched.friendly(POPCUR.r).what : 'Aventra Agenda'; }, 1000);
 }
 function drawPop() {
   if (!POPCUR) return;
   var r = POPCUR.r;
-  document.getElementById('popTitle').textContent = r.title;
+  var f = Sched.friendly(r);
+  document.getElementById('popTitle').textContent = f.what;
   document.getElementById('popMeta').textContent = popMeta(POPCUR);
-  var note = document.getElementById('popNote'); note.textContent = r.note || ''; note.style.display = r.note ? '' : 'none';
+  var nt = [f.typ + (f.untuk ? ' · untuk ' + f.untuk : ''), f.auto ? '' : r.note].filter(Boolean).join('\n');
+  var note = document.getElementById('popNote'); note.textContent = nt; note.style.display = nt ? '' : 'none';
   var lok = document.getElementById('popLok'); lok.innerHTML = '';
   if (r.lokasi) lok.appendChild(/^https?:\/\//.test(r.lokasi) ? el('a', { href: r.lokasi, target: '_blank', rel: 'noopener', text: '📍 ' + r.lokasi }) : document.createTextNode('📍 ' + r.lokasi));
   lok.style.display = r.lokasi ? '' : 'none';
