@@ -254,7 +254,7 @@ async function openForm(r) {
   const once = r && r.once_at ? new Date(r.once_at) : dflt;
   const f = {
     org_id: r ? r.org_id : orgs[0].org_id, title: r ? r.title : '', note: (r && r.note) || '', kategori: r ? r.kategori : 'rapat',
-    target: r ? r.target : 'Semua', lokasi: (r && r.lokasi) || '', row_id: (r && r.row_id) || '', kind: r ? r.kind : 'once',
+    target: r ? r.target : 'Semua', targets: r ? (r.targets && r.targets.length ? r.targets.slice() : (r.target && r.target !== 'Semua' ? [r.target] : [])) : [], lokasi: (r && r.lokasi) || '', row_id: (r && r.row_id) || '', kind: r ? r.kind : 'once',
     onceDate: ymd(once), onceTime: hm(once).replace('.', ':'),
     ih: r && r.interval_minutes ? Math.floor(r.interval_minutes / 60) : 2, im: r && r.interval_minutes ? r.interval_minutes % 60 : 0,
     win: !!(r && r.window_start), ws: ((r && r.window_start) || '08:00').slice(0, 5), we: ((r && r.window_end) || '17:00').slice(0, 5),
@@ -263,9 +263,11 @@ async function openForm(r) {
   };
   $('#formTitle').textContent = editing ? 'Ubah pengingat' : 'Pengingat baru';
 
-  const allowedTargets = () => { const o = orgOf(f.org_id); if (!o) return ['Semua']; const t = ['Semua', ...(o.role === 'admin' ? o.org_divisi : o.divisi)]; if (!t.includes(f.target)) t.push(f.target); return t; };
+  // semua anggota boleh memilih beberapa divisi tujuan (misal undangan rapat)
+  const allDivisi = () => { const o = orgOf(f.org_id); const t = o ? (o.org_divisi || []).slice() : []; f.targets.forEach((x) => { if (!t.includes(x)) t.push(x); }); return t; };
+  const syncTarget = () => { f.target = f.targets.length ? f.targets[0] : 'Semua'; };
   const build = () => {
-    const o = { org_id: f.org_id, title: f.title.trim(), note: f.note.trim() || null, kategori: f.kategori, target: f.target,
+    const o = { org_id: f.org_id, title: f.title.trim(), note: f.note.trim() || null, kategori: f.kategori, target: f.targets.length ? f.targets[0] : 'Semua', targets: f.targets.slice(),
       lokasi: f.kategori === 'rapat' ? (f.lokasi.trim() || null) : null, row_id: f.kategori === 'program' ? (f.row_id || null) : null, kind: f.kind,
       once_at: null, interval_minutes: null, window_start: null, window_end: null, times: null, weekdays: null, month_days: null,
       end_date: f.kind !== 'once' ? (f.end_date || null) : null };
@@ -298,10 +300,14 @@ async function openForm(r) {
 
   async function draw() {
     const kids = [];
-    if (orgs.length > 1) kids.push(h('span', { class: 'fl', text: 'Organisasi' }), select('org_id', orgs.map((o) => [o.org_id, o.nama]), () => { f.target = 'Semua'; f.row_id = ''; draw(); }));
+    if (orgs.length > 1) kids.push(h('span', { class: 'fl', text: 'Organisasi' }), select('org_id', orgs.map((o) => [o.org_id, o.nama]), () => { f.target = 'Semua'; f.targets = []; f.row_id = ''; draw(); }));
     kids.push(h('span', { class: 'fl', text: 'Judul' }), input('title', { placeholder: f.kategori === 'rapat' ? 'contoh: Rapat evaluasi mingguan' : 'contoh: Kirim laporan bulanan', maxlength: 160 }));
     kids.push(h('span', { class: 'fl', text: 'Kategori' }), seg([['rapat', 'Rapat'], ['program', 'Program kerja'], ['lainnya', 'Lainnya']], f.kategori, 'kat', (k) => { f.kategori = k; draw(); }));
-    kids.push(h('span', { class: 'fl', text: 'Untuk' }), select('target', allowedTargets().map((t) => [t, t === 'Semua' ? 'Semua divisi' : t])));
+    const myDiv = (orgOf(f.org_id) || {}).divisi || [];
+    kids.push(h('span', { class: 'fl', text: 'Untuk divisi (bisa lebih dari satu)' }), h('div', { class: 'pick tgt' }, [
+      h('button', { type: 'button', class: f.targets.length ? '' : 'on', text: 'Semua divisi', onclick: () => { f.targets = []; syncTarget(); draw(); } }),
+      ...allDivisi().map((t) => h('button', { type: 'button', class: (f.targets.includes(t) ? 'on' : '') + (myDiv.includes(t) ? ' mine' : ''), text: (f.targets.includes(t) ? '✓ ' : '') + t,
+        onclick: () => { f.targets = f.targets.includes(t) ? f.targets.filter((z) => z !== t) : [...f.targets, t]; syncTarget(); draw(); } }))]));
     if (f.kategori === 'rapat') kids.push(h('span', { class: 'fl', text: 'Tempat / link rapat' }), input('lokasi', { placeholder: 'Ruang rapat / link Zoom / Meet' }));
     if (f.kategori === 'program') {
       if (!PROGRAMS[f.org_id]) PROGRAMS[f.org_id] = await api.invoke('panel:programs', f.org_id);
@@ -370,7 +376,7 @@ async function openForm(r) {
     if (!nx) { preview.className = 'preview bad'; preview.textContent = e || 'Waktunya sudah lewat / tidak ada jadwal berikutnya.'; return; }
     const n2 = o.kind !== 'once' ? Sched.computeNext(o, nx) : null;
     preview.className = 'preview';
-    preview.textContent = '⏭ Muncul ' + dayLabel(nx).toLowerCase() + ' ' + hm(nx) + (n2 ? ', lalu ' + dayLabel(n2).toLowerCase() + ' ' + hm(n2) : '') + ' · ' + (o.target === 'Semua' ? 'semua divisi' : o.target);
+    preview.textContent = '⏭ Muncul ' + dayLabel(nx).toLowerCase() + ' ' + hm(nx) + (n2 ? ', lalu ' + dayLabel(n2).toLowerCase() + ' ' + hm(n2) : '') + ' · ' + (o.target === 'Semua' ? 'semua divisi' : 'divisi ' + o.targets.join(', '));
   }
 
   const saveBtn = h('button', { class: 'primary', text: editing ? 'Simpan perubahan' : 'Simpan pengingat' });

@@ -94,9 +94,10 @@ function picMatch(o, pic) {
 function forMe(r) {
   const o = orgs.find((x) => x.org_id === r.org_id);
   if (!o) return false;
-  return r.target === 'Semua' || (o.divisi || []).includes(r.target) || picMatch(o, r.target_pic) || r.created_by === email();
+  return r.target === 'Semua' || (o.divisi || []).includes(r.target) || (r.targets || []).some((x) => (o.divisi || []).includes(x)) || picMatch(o, r.target_pic) || r.created_by === email();
 }
-function tgtLabel(r) { let t = r.target === 'Semua' ? 'Semua divisi' : (r.target || ''); if (r.target_pic) t += (t ? ' · ' : '') + 'PIC ' + r.target_pic; return t || '—'; }
+const remTargets = (r) => (r.targets && r.targets.length ? r.targets : (r.target && r.target !== 'Semua' ? [r.target] : []));
+function tgtLabel(r) { let t = r.target === 'Semua' ? 'Semua divisi' : (remTargets(r).join(', ') || r.target || ''); if (r.target_pic) t += (t ? ' · ' : '') + 'PIC ' + r.target_pic; return t || '—'; }
 
 /* ---------------- autostart ---------------- */
 function applyAutostart() {
@@ -528,7 +529,7 @@ ipcMain.handle('panel:programs', async (_e, orgId) => {
   if (error) return [];
   return (data || []).map((x) => ({ id: x.id, divisi: x.data?.Divisi?.d || '', program: x.data?.Program?.d || '', tenggat: x.data?.Tenggat?.v || '' }));
 });
-const REM_FIELDS = ['org_id', 'title', 'note', 'kategori', 'target', 'lokasi', 'row_id', 'sound', 'kind', 'once_at', 'interval_minutes', 'window_start', 'window_end', 'times', 'weekdays', 'month_days', 'end_date', 'start_at'];
+const REM_FIELDS = ['org_id', 'title', 'note', 'kategori', 'target', 'lokasi', 'row_id', 'sound', 'kind', 'once_at', 'interval_minutes', 'window_start', 'window_end', 'times', 'weekdays', 'month_days', 'end_date', 'start_at', 'targets'];
 ipcMain.handle('rem:save', async (_e, { id, data }) => {
   try {
     const o = {};

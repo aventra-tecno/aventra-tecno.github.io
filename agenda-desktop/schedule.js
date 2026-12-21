@@ -206,7 +206,8 @@
       else if (k === 'selesai') { list = 'Target selesai'; now = 'Goal ditargetkan selesai hari ini'; }
     }
     var untuk = [];
-    if (r.target === 'Semua') untuk.push('Semua divisi'); else if (r.target) untuk.push('Divisi ' + r.target);
+    var tl = r.targets && r.targets.length ? r.targets : (r.target && r.target !== 'Semua' ? [r.target] : []);
+    if (r.target === 'Semua') untuk.push('Semua divisi'); else if (tl.length) untuk.push('Divisi ' + tl.join(', '));
     if (r.target_pic) untuk.push('PIC ' + r.target_pic);
     return { auto: auto, what: what, typ: typ, list: list, now: now, untuk: untuk.join(' · ') };
   }

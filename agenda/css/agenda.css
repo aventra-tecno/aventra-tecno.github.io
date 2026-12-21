@@ -161,3 +161,7 @@ b, strong { font-weight: 600; }
 .rc-note { white-space: pre-wrap; font-size: 13px; color: #4A4E6E; line-height: 1.55; }
 .rc-meta { margin: 0; }
 .remcard.off { opacity: .62; }
+/* v1.6.0: pilih beberapa divisi */
+.tgtpick { margin-top: 2px; }
+.tgtpick button { font-size: 12.5px; padding: 6px 12px; }
+.tgtpick button.mine:not(.on) { border-color: #D4B57A; }

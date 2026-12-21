@@ -6,11 +6,12 @@ var JENIS_JADWAL = [['once', 'Sekali'], ['interval', 'Tiap X jam'], ['daily', 'H
 var HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
 function remDivisiOptions() {
-  var all = (ORG && ORG.org_divisi) || [];
-  return isAdmin() ? all : all.filter(function (x) { return myDivisi().indexOf(x) >= 0; });
+  // semua anggota boleh mengirim pengingat ke divisi mana pun (misal undangan rapat)
+  return ((ORG && ORG.org_divisi) || []).slice();
 }
 function canManageRem(r) { return r.source !== 'auto' && (isAdmin() || (ME && r.created_by === ME.email.toLowerCase())); }
-function tgtLabel(r) { var t = r.target === 'Semua' ? 'Semua divisi' : (r.target || ''); if (r.target_pic) t += (t ? ' · ' : '') + 'PIC ' + r.target_pic; return t || '—'; }
+function remTargets(r) { return r.targets && r.targets.length ? r.targets : (r.target && r.target !== 'Semua' ? [r.target] : []); }
+function tgtLabel(r) { var tl = remTargets(r); var t = r.target === 'Semua' ? 'Semua divisi' : tl.length ? tl.join(', ') : (r.target || ''); if (r.target_pic) t += (t ? ' · ' : '') + 'PIC ' + r.target_pic; return t || '—'; }
 function pad2(n) { return String(n).padStart(2, '0'); }
 function toLocalInput(x) { var t = new Date(x); return t.getFullYear() + '-' + pad2(t.getMonth() + 1) + '-' + pad2(t.getDate()) + 'T' + pad2(t.getHours()) + ':' + pad2(t.getMinutes()); }
 function whenText(x) { return x ? Sched.fmtDate(x, true) : '–'; }
@@ -30,7 +31,7 @@ function dueCountToday() {
   var end = new Date(); end.setHours(23, 59, 59, 999);
   return REM.filter(function (r) { return r.active && r.next_run_at && new Date(r.next_run_at) <= end && forMe(r); }).length;
 }
-function forMe(r) { return r.target === 'Semua' || myDivisi().indexOf(r.target) >= 0 || picMatch(r.target_pic) || (ME && r.created_by === ME.email.toLowerCase()); }
+function forMe(r) { return r.target === 'Semua' || myDivisi().indexOf(r.target) >= 0 || remTargets(r).some(function (x) { return myDivisi().indexOf(x) >= 0; }) || picMatch(r.target_pic) || (ME && r.created_by === ME.email.toLowerCase()); }
 
 /* ---------- tampilan daftar ---------- */
 function vPengingat(app) {
@@ -56,7 +57,7 @@ function vPengingat(app) {
     if (REM_F.kat !== 'Semua' && r.kategori !== REM_F.kat) return false;
     if (REM_F.src !== 'Semua' && (r.source || 'manual') !== REM_F.src) return false;
     if (REM_F.untuk === 'Untuk saya') return forMe(r);
-    if (REM_F.untuk !== 'Semua') return r.target === REM_F.untuk;
+    if (REM_F.untuk !== 'Semua') return r.target === REM_F.untuk || remTargets(r).indexOf(REM_F.untuk) >= 0;
     return true;
   });
   var aktif = list.filter(function (r) { return r.active; }), selesai = list.filter(function (r) { return !r.active; });
@@ -186,9 +187,24 @@ function openRemForm(r, preset) {
   var fTitle = el('input', { type: 'text', placeholder: 'contoh: Rapat evaluasi bulanan', maxlength: 160 }); fTitle.value = x.title || '';
   var fNote = el('textarea', { placeholder: 'Agenda, bahan yang perlu dibawa, dll. (opsional)' }); fNote.value = x.note || '';
   var fLok = el('input', { type: 'text', placeholder: 'Ruang rapat / link Zoom / Google Meet' }); fLok.value = x.lokasi || '';
-  var opts = ['Semua'].concat(remDivisiOptions());
-  if (opts.indexOf(x.target) < 0) opts.push(x.target);
-  var fTarget = el('select'); opts.forEach(function (o) { var op = el('option', { value: o, text: o === 'Semua' ? 'Semua divisi' : o }); if (o === x.target) op.selected = true; fTarget.appendChild(op); });
+  // UNTUK: bisa pilih beberapa divisi sekaligus (misal rapat dengan divisi tertentu)
+  var opts = remDivisiOptions(); remTargets(x).forEach(function (t) { if (opts.indexOf(t) < 0) opts.push(t); });
+  var SEL = x.target === 'Semua' ? [] : remTargets(x).slice();
+  var fTarget = el('div', { class: 'chips tgtpick' });
+  Object.defineProperty(fTarget, 'value', { get: function () { return SEL.length ? SEL[0] : 'Semua'; } });
+  fTarget.list = function () { return SEL.slice(); };
+  function drawT() {
+    fTarget.innerHTML = '';
+    var all = el('button', { type: 'button', class: SEL.length ? '' : 'on', text: 'Semua divisi', onclick: function () { SEL = []; drawT(); fTarget.dispatchEvent(new Event('change')); } });
+    fTarget.appendChild(all);
+    opts.forEach(function (o) {
+      var on = SEL.indexOf(o) >= 0, mine = myDivisi().indexOf(o) >= 0;
+      fTarget.appendChild(el('button', { type: 'button', class: (on ? 'on' : '') + (mine ? ' mine' : ''), title: mine ? 'Divisi Anda' : '', text: (on ? '✓ ' : '') + o, onclick: function () {
+        if (on) SEL = SEL.filter(function (z) { return z !== o; }); else SEL.push(o);
+        drawT(); fTarget.dispatchEvent(new Event('change')); } }));
+    });
+  }
+  drawT();
   var fProg = el('select'); fProg.appendChild(el('option', { value: '', text: '— tidak terkait program —' }));
   (D && D.program || []).filter(function (p) { return isAdmin() || myDivisi().indexOf(d(p, 'Divisi')) >= 0 || p._row === x.row_id; }).forEach(function (p) { var op = el('option', { value: p._row, text: d(p, 'Divisi') + ' · ' + d(p, 'Program') }); if (p._row === x.row_id) op.selected = true; fProg.appendChild(op); });
   var fOnce = el('input', { type: 'datetime-local' });
@@ -254,7 +270,7 @@ function openRemForm(r, preset) {
   function read() {
     var t = times.length ? times.slice() : (fTime.value ? [fTime.value] : []);
     var o = {
-      org_id: ORG.org_id, title: fTitle.value.trim(), note: fNote.value.trim() || null, kategori: kat, target: fTarget.value,
+      org_id: ORG.org_id, title: fTitle.value.trim(), note: fNote.value.trim() || null, kategori: kat, target: fTarget.value, targets: fTarget.list(),
       lokasi: kat === 'rapat' ? (fLok.value.trim() || null) : null, row_id: kat === 'program' ? (fProg.value || null) : null,
       kind: kind, once_at: null, interval_minutes: null, window_start: null, window_end: null, times: null, weekdays: null, month_days: null,
       end_date: kind !== 'once' ? (fEnd.value || null) : null,
@@ -285,7 +301,7 @@ function openRemForm(r, preset) {
     if (!nx) { preview.className = 'preview bad'; preview.textContent = e || 'Waktunya sudah lewat / tidak ada jadwal berikutnya.'; return; }
     var n2 = o.kind !== 'once' ? Sched.computeNext(o, nx) : null;
     preview.className = 'preview';
-    preview.textContent = '⏭ Muncul pertama ' + Sched.fmtDate(nx, true) + (n2 ? ' · lalu ' + Sched.fmtDate(n2, true) : '') + ' · untuk ' + (o.target === 'Semua' ? 'semua divisi' : o.target);
+    preview.textContent = '⏭ Muncul pertama ' + Sched.fmtDate(nx, true) + (n2 ? ' · lalu ' + Sched.fmtDate(n2, true) : '') + ' · untuk ' + (o.target === 'Semua' ? 'semua divisi' : 'divisi ' + o.targets.join(', '));
   }
   [fTitle, fOnce, fH, fM, fWs, fWe, fEnd, fTarget].forEach(function (i) { i.addEventListener('input', updPreview); i.addEventListener('change', updPreview); });
 
@@ -309,7 +325,8 @@ function openRemForm(r, preset) {
   box.appendChild(el('div', { class: 'modal-head' }, [el('h3', { text: editing ? 'Ubah pengingat' : 'Pengingat baru' }), el('button', { class: 'x', text: '✕', onclick: close })]));
   box.appendChild(el('div', { class: 'field' }, [el('span', { class: 'fl', text: 'JUDUL' }), fTitle]));
   box.appendChild(el('span', { class: 'fl', text: 'KATEGORI' })); box.appendChild(katSeg);
-  box.appendChild(el('div', { class: 'two' }, [el('div', { class: 'field' }, [el('span', { class: 'fl', text: 'UNTUK' }), fTarget]), progWrap]));
+  box.appendChild(el('div', { class: 'field' }, [el('span', { class: 'fl', text: 'UNTUK DIVISI — BISA PILIH LEBIH DARI SATU' }), fTarget]));
+  box.appendChild(progWrap);
   box.appendChild(lokWrap);
   box.appendChild(el('div', { class: 'field' }, [el('span', { class: 'fl', text: 'CATATAN' }), fNote]));
   if (isAdmin()) box.appendChild(soundWrap);
