@@ -223,8 +223,12 @@ function vProgram(app) {
   var gs = el('select'); ['Semua goals'].concat(GOALS, [NONE]).forEach(function (x) { var o = el('option', { value: x, text: x === 'Semua goals' ? 'Filter: semua goals' : 'Goal: ' + x }); if (F.goal === x) o.selected = true; gs.appendChild(o); });
   gs.addEventListener('change', function () { F.goal = gs.value; render(); }); fl.appendChild(gs);
   app.appendChild(fl);
+  var pend = pendingStatus();
+  if (isAdmin() && pend.length) app.appendChild(el('div', { class: 'pendbar' }, [el('b', { text: '⏳ ' + pend.length + ' usulan status menunggu persetujuan Anda' }),
+    el('button', { class: 'btn ' + (F.pend ? 'gold' : 'ghost'), text: F.pend ? 'Tampilkan semua program' : 'Lihat usulan', onclick: function () { F.pend = !F.pend; render(); } })]));
+  if (!pend.length) F.pend = false;
   var wrap = el('div', { class: 'cards' });
-  D.program.filter(function (r) { return (F.div === 'Semua' || d(r, 'Divisi') === F.div) && (F.goal === 'Semua goals' || F.goal === 'Semua' || goalsOf(r).indexOf(F.goal) >= 0); }).forEach(function (r) {
+  D.program.filter(function (r) { if (F.pend) return pend.indexOf(r) >= 0; return (F.div === 'Semua' || d(r, 'Divisi') === F.div) && (F.goal === 'Semua goals' || F.goal === 'Semua' || goalsOf(r).indexOf(F.goal) >= 0); }).forEach(function (r) {
     wrap.appendChild(lockIf(el('div', { class: 'card pc' }, [
       el('div', { class: 'head' }, [el('span', { class: 'tag', text: d(r, 'Divisi') + ' · ' + d(r, 'PIC') }), d(r, 'Prioritas') ? el('span', { class: 'badge ' + d(r, 'Prioritas'), text: d(r, 'Prioritas') }) : null]),
       el('div', { class: 'title', text: d(r, 'Program') }),
@@ -237,7 +241,7 @@ function vProgram(app) {
         el('div', null, [el('label', { text: 'TENGGAT' }), (function () { var i = el('input', { type: 'date' }); i.value = v(r, 'Tenggat') || ''; i.addEventListener('change', function () { setv(r, 'Tenggat', i.value, fmtDate(i.value)); save('program', r, 'Tenggat', i.value); }); return i; })()])
       ]),
       el('span', { class: 'fl', text: 'STATUS' }),
-      segment(STATUS, d(r, 'Status') || 'Belum mulai', function (s) { setv(r, 'Status', s); save('program', r, 'Status', s); }),
+      statusEditor(r),
       progressInput('program', r, 'Progres (%)'),
       textInput('program', r, 'Catatan', 'Catatan', true),
       el('div', { class: 'keep' }, [remButton(r)])
@@ -245,6 +249,56 @@ function vProgram(app) {
   });
   if (!wrap.children.length) wrap.appendChild(el('div', { class: 'muted', text: 'Tidak ada program untuk filter ini.' }));
   app.appendChild(wrap);
+}
+
+/* status program 2027: ke/dari "Tertunda" harus disetujui admin */
+function statusEditor(r) {
+  var box = el('div');
+  function cur() { return d(r, 'Status') || 'Belum mulai'; }
+  function draw() {
+    box.innerHTML = '';
+    var u = r['Usulan status'];
+    box.appendChild(segment(STATUS, cur(), function (s) {
+      if (s === cur()) return;
+      if (!isAdmin() && (s === 'Tertunda' || cur() === 'Tertunda')) { askForm(s); return; }
+      setv(r, 'Status', s); save('program', r, 'Status', s);
+    }));
+    if (!isAdmin()) box.appendChild(el('div', { class: 'muted', style: 'font-size:11.5px;margin-top:4px', text: 'Ubah ke atau dari "Tertunda" perlu persetujuan admin.' }));
+    if (u && u.v) {
+      var when = u.pada ? new Date(u.pada).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+      var pb = el('div', { class: 'pendbox keep' }, [
+        el('b', { text: '⏳ Menunggu persetujuan admin: ' + (u.dari || cur()) + ' → ' + u.v }),
+        el('div', { text: 'Alasan: ' + (u.alasan || '-') }),
+        el('small', { class: 'muted', text: 'Diajukan oleh ' + (u.oleh || '-') + (when ? ' · ' + when : '') })]);
+      if (isAdmin()) {
+        var ok = el('button', { class: 'btn green', text: '✓ Setujui' }), no = el('button', { class: 'btn ghost danger', text: 'Tolak' });
+        var go = function (yes) { ok.disabled = no.disabled = true; SB.rpc('ag_decide_status', { p_row: r._row, p_setuju: yes }).then(function (res) {
+          if (res.error) { toast('Gagal: ' + errMsg(res.error), true); ok.disabled = no.disabled = false; return; }
+          if (yes) setv(r, 'Status', u.v); delete r['Usulan status']; toast(yes ? 'Disetujui — status jadi ' + u.v + ' ✓' : 'Usulan ditolak'); render(); }); };
+        ok.addEventListener('click', function () { go(true); }); no.addEventListener('click', function () { go(false); });
+        pb.appendChild(el('div', { class: 'row-acts', style: 'margin-top:8px' }, [ok, no]));
+      }
+      box.appendChild(pb);
+    }
+  }
+  function askForm(s) {
+    draw();
+    var ta = el('textarea', { placeholder: 'Alasan ' + (s === 'Tertunda' ? 'menunda program ini' : 'melanjutkan program ini') + '…' });
+    var send = el('button', { class: 'btn gold', text: 'Ajukan ke admin' }), cancel = el('button', { class: 'btn ghost', text: 'Batal' });
+    var f = el('div', { class: 'pendbox ask' }, [el('b', { text: 'Ajukan perubahan status: ' + cur() + ' → ' + s }), ta, el('div', { class: 'row-acts', style: 'margin-top:8px' }, [send, cancel])]);
+    cancel.addEventListener('click', draw);
+    send.addEventListener('click', function () {
+      if (!ta.value.trim()) { toast('Tulis alasannya dulu', true); return; }
+      send.disabled = true;
+      SB.rpc('ag_request_status', { p_row: r._row, p_status: s, p_alasan: ta.value.trim() }).then(function (res) {
+        if (res.error) { toast('Gagal: ' + errMsg(res.error), true); send.disabled = false; return; }
+        r['Usulan status'] = res.data; toast('Usulan terkirim. Menunggu persetujuan admin ✓'); draw();
+      });
+    });
+    box.appendChild(f); ta.focus();
+  }
+  draw();
+  return box;
 }
 
 /* ---------- Program 2026 ---------- */
@@ -278,9 +332,9 @@ function vP26(app) {
       el('div', { class: 'meta' }, [el('div', null, [el('small', { text: 'Waktu 2026' }), d(r, 'Waktu')]), el('div', null, [el('small', { text: 'Target' }), d(r, 'Target')])]),
       el('span', { class: 'fl', text: 'LANJUT KE 2027?' }),
       segment(LANJUT, d(r, 'Lanjut ke 2027?'), function (s) { setv(r, 'Lanjut ke 2027?', s); save('p26', r, 'Lanjut ke 2027?', s, function () { if (TAB === 'p26') render(); }); }),
-      carryButton(r),
+      canDiv(d(r, 'Divisi')) ? el('div', { class: 'keep' }, [carryButton(r)]) : carryButton(r),
       el('div', { style: 'margin-top:12px' }, [textInput('p26', r, 'Catatan', 'Catatan', true)])
-    ]), canEdit('p26', r), 'Hanya divisi ' + d(r, 'Divisi') + ' dan admin yang bisa mengisi.'));
+    ]), canEdit('p26', r), 'Program 2026 sudah keputusan raker. Hanya admin yang bisa mengubah.'));
   });
   app.appendChild(wrap);
 }
@@ -694,11 +748,11 @@ function kpiCard(r, onChange) {
   } else bobotEl = el('span', { class: 'tag', text: 'Bobot ' + bobot + '%' });
   var kids = [
     el('div', { class: 'head' }, [bobotEl, w]),
-    admin ? textInput('kpi', r, 'Indikator', 'Indikator') : el('div', { class: 'title', text: d(r, 'Indikator') }),
-    admin ? el('div', { style: 'margin-top:8px' }, [textInput('kpi', r, 'Hasil yang diharapkan', 'Hasil yang diharapkan', true, null, 'Hasil yang diharapkan…')]) : el('div', { class: 'muted', text: d(r, 'Hasil yang diharapkan') }),
+    admin ? el('div', { class: 'tallta' }, [textInput('kpi', r, 'Indikator', 'Indikator', true, null, 'Indikator…')]) : el('div', { class: 'title', text: d(r, 'Indikator') }),
+    admin ? el('div', { class: 'tallta', style: 'margin-top:8px' }, [textInput('kpi', r, 'Hasil yang diharapkan', 'Hasil yang diharapkan', true, null, 'Hasil yang diharapkan…')]) : el('div', { class: 'muted', text: d(r, 'Hasil yang diharapkan') }),
     el('div', { class: 'kpibar' }, [el('div', { class: 'track' }, [bar]), pct]),
     el('div', { style: 'margin-top:12px;max-width:220px' }, [el('span', { class: 'fl', text: 'CAPAIAN (%)' }), capIn]),
-    el('div', { style: 'margin-top:10px' }, [can ? textInput('kpi', r, 'Target numerik', 'Target numerik', true) : el('div', null, [el('span', { class: 'fl', text: 'TARGET NUMERIK' }), el('div', { text: d(r, 'Target numerik') || '-' })])]),
+    el('div', { class: 'tallta', style: 'margin-top:10px' }, [can ? textInput('kpi', r, 'Target numerik', 'Target numerik', true, null, 'Target numerik…') : el('div', null, [el('span', { class: 'fl', text: 'TARGET NUMERIK' }), el('div', { text: d(r, 'Target numerik') || '-' })])]),
     can ? el('div', { style: 'margin-top:10px' }, [textInput('kpi', r, 'Catatan', 'Catatan', true)]) : null
   ];
   if (admin) {
@@ -713,7 +767,14 @@ function kpiCard(r, onChange) {
     kids.push(el('div', { class: 'row-acts' }, [del]));
   }
   upw();
-  return el('div', { class: 'card pc' }, kids);
+  var card = el('div', { class: 'card pc' }, kids);
+  setTimeout(function () { card.querySelectorAll('.tallta textarea').forEach(autoGrow); }, 0);
+  return card;
+}
+// textarea ikut memanjang sesuai isi
+function autoGrow(ta) {
+  var fit = function () { ta.style.height = 'auto'; ta.style.height = Math.max(ta.scrollHeight + 2, 84) + 'px'; };
+  ta.addEventListener('input', fit); fit();
 }
 function kpiAddForm() {
   var box = el('div', { class: 'card formcard', style: 'margin-top:18px' }), form = el('div', { style: 'display:none;margin-top:14px' });

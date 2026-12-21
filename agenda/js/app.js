@@ -1,7 +1,7 @@
 /* Aventra Agenda · inti aplikasi: koneksi Supabase, login, organisasi, simpan data, menu */
 var CFG = null, SB = null, SESSION = null, ORGS = [], ORG = null, ME = null, USER = null;
 var D = null, TAB = 'pengingat', F = { div: 'Semua', goal: 'Semua', p26div: 'Semua', jdiv: 'Semua' };
-var APP_VERSION = '1.3.1';
+var APP_VERSION = '1.4.0';
 var TABLE_KEYS = ['program', 'goals', 'kpi', 'p26', 'renstra', 'renja', 'kpiDiv', 'steps', 'effJob', 'effBlock', 'effAns'];
 
 var ICON = {
@@ -37,7 +37,7 @@ var NONE = 'Tidak mendukung goals';
 var BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 // pemilik baris per tabel (sama dengan aturan di database), untuk peringatan cepat sebelum menyimpan
 var OWNER = { program: 'Divisi', p26: 'Divisi', kpiDiv: 'Divisi', effJob: 'Divisi', effBlock: 'Divisi', effAns: 'Divisi' };
-var ADMIN_ONLY = { renstra: true, renja: true };
+var ADMIN_ONLY = { renstra: true, renja: true, p26: true };
 
 /* ---------- util ---------- */
 function el(tag, attrs, kids) {
@@ -72,6 +72,7 @@ function canEdit(key, r) {
   return !owner || myDivisi().indexOf(owner) >= 0;
 }
 function lockMsg(key, r) {
+  if (key === 'p26') return 'Program 2026 sudah keputusan raker. Hanya admin yang bisa mengubah.';
   if (ADMIN_ONLY[key]) return 'Hanya admin yang bisa mengisi bagian ini.';
   if (key === 'kpi') return 'KPI ini milik jabatan ' + (d(r, 'Jabatan') || '-') + '. Hanya jabatan tersebut atau admin yang bisa mengisi.';
   if (key === 'goals') return 'Hanya PIC goal ini (' + (d(r, 'PIC') || 'belum ditentukan') + ') atau admin yang bisa mengisi.';
@@ -86,6 +87,7 @@ function lockIf(node, ok, msg) {
   node.appendChild(el('div', { class: 'lockinfo', text: '🔒 ' + msg }));
   return node;
 }
+function pendingStatus() { return (D && D.program || []).filter(function (r) { var u = r['Usulan status']; return u && u.v; }); }
 function canDiv(dv) { return isAdmin() || myDivisi().indexOf(dv) >= 0; }
 function errMsg(e) { return (e && (e.message || e.error_description)) || String(e); }
 
@@ -264,6 +266,7 @@ function renderNav() {
   TABS.forEach(function (t) {
     var b = el('button', { class: t[0] === TAB ? 'on' : '', onclick: function () { TAB = t[0]; render(); window.scrollTo(0, 0); } }, [svg(ICON[t[0]]), t[1]]);
     if (t[0] === 'pengingat' && window.dueCountToday) { var c = dueCountToday(); if (c) b.appendChild(el('span', { class: 'navbadge', text: String(c) })); }
+    if (t[0] === 'program' && D && isAdmin()) { var u = pendingStatus().length; if (u) b.appendChild(el('span', { class: 'navbadge', title: 'Usulan status menunggu persetujuan', text: String(u) })); }
     n.appendChild(b);
   });
 }
