@@ -92,7 +92,10 @@ function memberForm(m) {
   var fEmail = el('input', { type: 'email', placeholder: 'nama@klinklin.co.id' }); fEmail.value = x.email || '';
   if (editing) fEmail.setAttribute('disabled', 'disabled');
   var fNama = el('input', { type: 'text', placeholder: 'Nama' }); fNama.value = x.nama || '';
-  var fJab = el('input', { type: 'text', placeholder: 'contoh: Head Digital Marketing' }); fJab.value = x.jabatan || '';
+  var fJab = el('input', { type: 'text', placeholder: 'contoh: Head Digital Marketing', list: 'jabList' }); fJab.value = x.jabatan || '';
+  var jabList = el('datalist', { id: 'jabList' }), jabSeen = {};
+  MEMBERS.map(function (mm) { return mm.jabatan; }).concat([].concat(D.program || [], D.goals || [], D.steps || []).map(function (rw) { return v(rw, 'PIC'); }))
+    .forEach(function (j) { String(j || '').split(/\s*(?:,|\/|&|\+|;)\s*/).forEach(function (t) { t = t.trim(); if (t && !jabSeen[t.toLowerCase()]) { jabSeen[t.toLowerCase()] = 1; jabList.appendChild(el('option', { value: t })); } }); });
   var pick = el('div', { class: 'gpick' });
   (ORG.org_divisi || []).forEach(function (dv) {
     var b = el('button', { type: 'button', class: sel.indexOf(dv) >= 0 ? 'on' : '', text: dv, onclick: function () { var i = sel.indexOf(dv); if (i >= 0) sel.splice(i, 1); else sel.push(dv); b.classList.toggle('on'); } });
@@ -118,7 +121,8 @@ function memberForm(m) {
   } }) : null;
   box.appendChild(el('div', { class: 'modal-head' }, [el('h3', { text: editing ? 'Ubah anggota' : 'Tambah anggota' }), el('button', { class: 'x', text: '✕', onclick: close })]));
   box.appendChild(el('div', { class: 'two' }, [el('div', { class: 'field' }, [el('span', { class: 'fl', text: 'EMAIL' }), fEmail]), el('div', { class: 'field' }, [el('span', { class: 'fl', text: 'NAMA' }), fNama])]));
-  box.appendChild(el('div', { class: 'field' }, [el('span', { class: 'fl', text: 'JABATAN (UNTUK SAPAAN DI APLIKASI WINDOWS)' }), fJab]));
+  box.appendChild(el('div', { class: 'field' }, [el('span', { class: 'fl', text: 'JABATAN (DIPAKAI UNTUK SAPAAN & PIC PROGRAM/GOALS)' }), fJab, jabList,
+    el('div', { class: 'muted', style: 'font-size:12px;margin-top:4px', text: 'Program, goals & langkah kerja yang PIC-nya jabatan ini (atau nama orang ini) otomatis masuk ke agendanya.' })]));
   box.appendChild(el('span', { class: 'fl', text: 'PERAN' }));
   box.appendChild(self ? el('p', { class: 'muted', text: 'Admin (peran sendiri tidak bisa diubah)' }) : segment([['Anggota', 's-wait'], ['Admin', 's-run']], role === 'admin' ? 'Admin' : 'Anggota', function (lbl) { role = lbl === 'Admin' ? 'admin' : 'anggota'; }));
   box.appendChild(el('div', { class: 'field' }, [el('span', { class: 'fl', text: 'DIVISI (BISA LEBIH DARI SATU)' }), pick]));

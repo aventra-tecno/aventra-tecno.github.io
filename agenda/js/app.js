@@ -1,7 +1,7 @@
 /* Aventra Agenda · inti aplikasi: koneksi Supabase, login, organisasi, simpan data, menu */
 var CFG = null, SB = null, SESSION = null, ORGS = [], ORG = null, ME = null, USER = null;
 var D = null, TAB = 'pengingat', F = { div: 'Semua', goal: 'Semua', p26div: 'Semua' };
-var APP_VERSION = '1.0.5';
+var APP_VERSION = '1.1.0';
 var TABLE_KEYS = ['program', 'goals', 'kpi', 'p26', 'renstra', 'renja', 'kpiDiv', 'steps', 'effJob', 'effBlock', 'effAns'];
 
 var ICON = {
@@ -70,6 +70,32 @@ function canEdit(key, r) {
 }
 function errMsg(e) { return (e && (e.message || e.error_description)) || String(e); }
 
+/* ---------- PIC: dipilih dari jabatan anggota ---------- */
+var PIC_LIST = [];
+function picParts(pic) { return String(pic || '').toLowerCase().split(/\s*(?:,|\/|&|\+|;|\s+dan\s+)\s*/).map(function (x) { return x.trim(); }).filter(Boolean); }
+function picMatch(pic) {
+  if (!ME) return false;
+  var jab = String(ME.jabatan || '').toLowerCase().trim(), nm = String(ME.nama || '').toLowerCase().trim();
+  return picParts(pic).some(function (x) { return (jab && x === jab) || (nm && (x === nm || x.indexOf(nm + ' ') === 0 || nm.indexOf(x + ' ') === 0)); });
+}
+function picOptions(current) {
+  var opts = [['', '— pilih jabatan PIC —']], seen = {};
+  PIC_LIST.slice().sort(function (a, b) { return String(a.jabatan || a.nama || '').localeCompare(String(b.jabatan || b.nama || '')); }).forEach(function (m) {
+    var val = (m.jabatan || '').trim() || (m.nama || '').trim();
+    if (!val || seen[val.toLowerCase()]) return; seen[val.toLowerCase()] = 1;
+    opts.push([val, m.jabatan ? m.jabatan + (m.nama ? ' — ' + m.nama : '') : m.nama + ' (belum ada jabatan)']);
+  });
+  if (current && !seen[String(current).toLowerCase()]) opts.push([current, current + ' (nama lama)']);
+  return opts;
+}
+function picSelect(key, r, header, label) {
+  var cur = v(r, header) || '';
+  var s = el('select', { class: 'picsel' });
+  picOptions(cur).forEach(function (o) { var op = el('option', { value: o[0], text: o[1] }); if (o[0] === cur) op.selected = true; s.appendChild(op); });
+  s.addEventListener('change', function () { setv(r, header, s.value); save(key, r, header, s.value); });
+  return label ? el('div', { class: 'field' }, [el('span', { class: 'fl', text: label.toUpperCase() }), s]) : s;
+}
+
 /* ---------- simpan ke database ---------- */
 function save(key, row, header, value, after) {
   if (!canEdit(key, row)) { toast(ADMIN_ONLY[key] ? 'Hanya admin yang bisa mengubah bagian ini.' : 'Hanya divisi ' + (key === 'kpi' ? 'Marketing' : d(row, OWNER[key])) + ' atau admin yang bisa mengubah ini.', true); return; }
@@ -108,6 +134,8 @@ async function load() {
   if (!SB || !ORG) return;
   try {
     var data = await fetchRows();
+    var mm = await SB.from('ag_members').select('nama,jabatan,divisi,aktif').eq('org_id', ORG.org_id);
+    PIC_LIST = (mm.data || []).filter(function (m) { return m.aktif; });
     D = data; D.user = USER; D.updatedAt = new Date().toISOString();
     TABS = ALL_TABS.filter(function (t) { return (t[2] !== 'raker' || D.program.length || D.goals.length) && (t[2] !== 'admin' || isAdmin()); });
     if (!TABS.some(function (t) { return t[0] === TAB; })) TAB = TABS[0][0];
@@ -199,7 +227,7 @@ async function afterLogin(session) {
 function pickOrg(id, silent) {
   ORG = ORGS.filter(function (o) { return o.org_id === id; })[0] || ORGS[0];
   try { localStorage.setItem('ag_org', ORG.org_id); } catch (e) {}
-  ME = { email: SESSION.user.email, role: ORG.role, divisi: ORG.divisi || [], nama: ORG.member_nama, uid: SESSION.user.id };
+  ME = { email: SESSION.user.email, role: ORG.role, divisi: ORG.divisi || [], nama: ORG.member_nama, jabatan: ORG.member_jabatan, uid: SESSION.user.id };
   USER = { name: ORG.member_nama || SESSION.user.email, email: SESSION.user.email };
   document.getElementById('logoName').textContent = ORG.nama;
   document.title = ORG.nama + ' · Aventra Agenda';
@@ -279,3 +307,10 @@ async function boot() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 }
 document.addEventListener('DOMContentLoaded', boot);
+
+/* Esc menutup jendela formulir yang terbuka */
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'Escape') return;
+  var ovs = document.querySelectorAll('.overlay');
+  if (ovs.length) { ovs[ovs.length - 1].remove(); if (!document.querySelector('.overlay')) document.documentElement.classList.remove('no-scroll'); }
+});

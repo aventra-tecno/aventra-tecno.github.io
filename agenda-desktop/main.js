@@ -84,11 +84,19 @@ function makeClient() {
   sb.auth.onAuthStateChange((_e, s) => { user = s?.user || null; updateTray(); });
 }
 const email = () => String(user?.email || '').toLowerCase();
+// PIC Program/Goals dicocokkan dengan jabatan atau nama anggota (sama seperti di database)
+function picMatch(o, pic) {
+  if (!o || !pic) return false;
+  const jab = String(o.member_jabatan || '').toLowerCase().trim(), nm = String(o.member_nama || '').toLowerCase().trim();
+  return String(pic).toLowerCase().split(/\s*(?:,|\/|&|\+|;|\s+dan\s+)\s*/).map((x) => x.trim()).filter(Boolean)
+    .some((x) => (jab && x === jab) || (nm && (x === nm || x.startsWith(nm + ' ') || nm.startsWith(x + ' '))));
+}
 function forMe(r) {
   const o = orgs.find((x) => x.org_id === r.org_id);
   if (!o) return false;
-  return r.target === 'Semua' || (o.divisi || []).includes(r.target) || r.created_by === email();
+  return r.target === 'Semua' || (o.divisi || []).includes(r.target) || picMatch(o, r.target_pic) || r.created_by === email();
 }
+function tgtLabel(r) { let t = r.target === 'Semua' ? 'Semua divisi' : (r.target || ''); if (r.target_pic) t += (t ? ' · ' : '') + 'PIC ' + r.target_pic; return t || '—'; }
 
 /* ---------------- autostart ---------------- */
 function applyAutostart() {
@@ -278,7 +286,7 @@ async function buildGreeting() {
   const eom = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
   const mine = reminders.filter(forMe);
   const orgName = (id) => (orgs.find((o) => o.org_id === id) || {}).nama || '';
-  const base = (r) => ({ title: r.title, kategori: r.kategori, target: r.target === 'Semua' ? 'Semua divisi' : r.target, lokasi: r.lokasi || '', org: orgs.length > 1 ? orgName(r.org_id) : '' });
+  const base = (r) => ({ title: r.title, kategori: r.kategori, target: tgtLabel(r), lokasi: r.lokasi || '', auto: r.source === 'auto', org: orgs.length > 1 ? orgName(r.org_id) : '' });
   const today = [], month = [];
   for (const r of mine) {
     if (!r.active && r.kind !== 'once') continue;
@@ -293,18 +301,21 @@ async function buildGreeting() {
   }
   today.sort((a, b) => (a.done - b.done) || (new Date(a.at) - new Date(b.at)));
   month.sort((a, b) => new Date(a.at) - new Date(b.at));
-  // tenggat Program Kerja divisi sendiri bulan ini (belum selesai)
+  // tenggat bulan ini (belum selesai): program divisi sendiri / PIC saya, goals & langkah kerja yang PIC-nya saya
   const deadlines = [];
   for (const o of orgs) {
     try {
-      const { data } = await sb.from('ag_rows').select('data').eq('org_id', o.org_id).eq('tbl', 'program');
+      const { data } = await sb.from('ag_rows').select('tbl,data').eq('org_id', o.org_id).in('tbl', ['program', 'goals', 'steps']);
       const divs = o.divisi || [];
-      (data || []).forEach(({ data: d }) => {
-        const t = d?.Tenggat?.v, div = d?.Divisi?.d || '', st = d?.Status?.d || 'Belum mulai';
+      (data || []).forEach(({ tbl, data: d }) => {
+        const t = d?.Tenggat?.v, div = d?.Divisi?.d || '', st = d?.Status?.d || 'Belum mulai', pic = d?.PIC?.v || '';
         if (!t || st === 'Selesai') return;
-        if (divs.length ? !divs.includes(div) : o.role !== 'admin') return;
+        const mine = picMatch(o, pic) || (tbl === 'program' && (divs.length ? divs.includes(div) : o.role === 'admin'));
+        if (!mine) return;
         if (t < ymdOf(now) || t > ymdOf(eom)) return;
-        deadlines.push({ program: d?.Program?.d || '', divisi: div, tenggat: t, status: st, progres: Number(d?.['Progres (%)']?.v) || 0 });
+        const name = tbl === 'program' ? d?.Program?.d : tbl === 'goals' ? 'Goal: ' + (d?.['Goals 2027']?.d || '') : 'Langkah: ' + (d?.Langkah?.d || '');
+        const sub = tbl === 'program' ? div : tbl === 'goals' ? 'Goals 2027' : 'Goal ' + (d?.Goal?.d || '');
+        deadlines.push({ program: name || '', divisi: [sub, pic && 'PIC ' + pic].filter(Boolean).join(' · '), tenggat: t, status: st, progres: Number(d?.['Progres (%)']?.v) || 0 });
       });
     } catch (_) {}
   }
@@ -374,7 +385,7 @@ function popupPayload() {
   if (!current) return null;
   const { r, lateMin, test } = current;
   const org = orgs.find((o) => o.org_id === r.org_id);
-  const meta = [KAT[r.kategori] || 'Pengingat', r.target === 'Semua' ? 'Semua divisi' : r.target];
+  const meta = [r.source === 'auto' ? 'Otomatis' : (KAT[r.kategori] || 'Pengingat'), tgtLabel(r)];
   if (orgs.length > 1 && org) meta.unshift(org.nama);
   const late = lateMin >= 5 ? 'Terlambat ' + (lateMin >= 60 ? Math.round(lateMin / 60) + ' jam' : lateMin + ' menit') + ' (PC tadi mati/tidur)' : '';
   const sid = r.sound || (org && org.org_sound) || (orgs[0] && orgs[0].org_sound) || 'bawaan';
@@ -499,14 +510,14 @@ ipcMain.handle('login:logout', async () => {
   return true;
 });
 /* ---------------- IPC: panel pengingat ---------------- */
-const canManage = (r) => { const o = orgs.find((x) => x.org_id === r.org_id); return !!o && (o.role === 'admin' || r.created_by === email()); };
+const canManage = (r) => { if (r.source === 'auto') return false; const o = orgs.find((x) => x.org_id === r.org_id); return !!o && (o.role === 'admin' || r.created_by === email()); };
 ipcMain.handle('panel:data', async () => {
   try { await fetchAll(); } catch (e) { return { ok: false, msg: e.message || String(e) }; }
   return {
     ok: true,
-    me: { email: email(), orgs: orgs.map((o) => ({ org_id: o.org_id, nama: o.nama, role: o.role, divisi: o.divisi || [], org_divisi: o.org_divisi || [], member_nama: o.member_nama, org_sound: o.org_sound || 'bawaan' })) },
+    me: { email: email(), orgs: orgs.map((o) => ({ org_id: o.org_id, nama: o.nama, role: o.role, divisi: o.divisi || [], org_divisi: o.org_divisi || [], member_nama: o.member_nama, member_jabatan: o.member_jabatan || '', org_sound: o.org_sound || 'bawaan' })) },
     device: DEVICE, version: APP_VER, update: Updater.info(), agendaUrl: cfg.agendaUrl, paused: !!cfg.paused,
-    reminders: reminders.filter((r) => forMe(r) || r.created_by === email()).map((r) => ({ ...r, can_manage: canManage(r) })),
+    reminders: reminders.filter((r) => forMe(r) || r.created_by === email()).map((r) => ({ ...r, can_manage: canManage(r), tgt: tgtLabel(r) })),
     states,
   };
 });

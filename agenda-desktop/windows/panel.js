@@ -98,13 +98,14 @@ function renderList() {
     h('div', { class: 'stat' }, [h('b', { text: String(aktif.filter((x) => x.r.kategori === 'rapat' && x.t <= weekEnd).length) }), h('span', { text: 'rapat 7 hari' })]),
     h('div', { class: 'stat' }, [h('b', { text: String(aktif.length) }), h('span', { text: 'aktif' })])
   );
-  const F = [['semua', 'Semua'], ['hari', 'Hari ini'], ['rapat', 'Rapat'], ['program', 'Program'], ['lainnya', 'Lainnya'], ['saya', 'Saya']];
+  const F = [['semua', 'Semua'], ['hari', 'Hari ini'], ['rapat', 'Rapat'], ['program', 'Program'], ['lainnya', 'Lainnya'], ['saya', 'Saya'], ['auto', 'Otomatis']];
   $('#filters').replaceChildren(...F.map(([k, l]) => h('button', { class: 'chip' + (FILTER === k ? ' on' : ''), text: l, onclick: () => { FILTER = k; renderList(); } })));
 
   let list = all.filter((x) => {
     if (FILTER === 'hari') return x.t && sameDay(x.t, now);
     if (['rapat', 'program', 'lainnya'].includes(FILTER)) return x.r.kategori === FILTER;
     if (FILTER === 'saya') return x.r.created_by === DATA.me.email;
+    if (FILTER === 'auto') return x.r.source === 'auto';
     return true;
   });
   const tomorrow = new Date(now); tomorrow.setDate(now.getDate() + 1);
@@ -128,7 +129,7 @@ function renderList() {
 }
 function itemCard(x, i) {
   const r = x.r, o = orgOf(r.org_id);
-  const meta = [r.target === 'Semua' ? 'Semua divisi' : r.target, Sched.describe(r).replace(/^Sekali · .*$/, 'Sekali')];
+  const meta = [r.tgt || (r.target === 'Semua' ? 'Semua divisi' : r.target), r.source === 'auto' ? '⚙ otomatis' : Sched.describe(r).replace(/^Sekali · .*$/, 'Sekali')];
   if (DATA.me.orgs.length > 1 && o) meta.unshift(o.nama);
   return h('div', { class: 'item k-' + r.kategori + (x.t ? '' : ' off'), style: 'animation-delay:' + Math.min(i, 8) * 25 + 'ms', onclick: () => (r.can_manage ? openForm(r) : openDetail(r)) }, [
     h('div', { class: 'it-top' }, [
@@ -150,11 +151,11 @@ function openDetail(r) {
     h('div', { class: 'det-title', text: r.title }),
     h('div', { class: 'sec' }, [
       kv('Berikutnya', x.t ? dayLabel(x.t) + ', ' + hm(x.t) : 'Tidak ada'),
-      kv('Jadwal', Sched.describe(r)), kv('Untuk', r.target === 'Semua' ? 'Semua divisi' : r.target),
-      r.lokasi ? kv('Tempat / link', r.lokasi) : null, kv('Dibuat oleh', r.created_by),
+      kv('Jadwal', Sched.describe(r)), kv('Untuk', r.tgt || (r.target === 'Semua' ? 'Semua divisi' : r.target)),
+      r.lokasi ? kv('Tempat / link', r.lokasi) : null, kv('Dibuat oleh', r.source === 'auto' ? 'Otomatis dari Program/Goals' : r.created_by),
     ]),
     r.note ? h('div', { class: 'det-note', text: r.note }) : null,
-    h('div', { class: 'lockinfo', text: '🔒 Pengingat ini dibuat orang lain. Hanya pembuatnya atau admin yang bisa mengubah.' })
+    h('div', { class: 'lockinfo', text: r.source === 'auto' ? '⚙ Dibuat otomatis dari tanggal & PIC di Program/Goals. Ubah tanggal atau PIC-nya di web (tombol Buka).' : '🔒 Pengingat ini dibuat orang lain. Hanya pembuatnya atau admin yang bisa mengubah.' })
   );
   go('detail');
 }
@@ -176,6 +177,7 @@ function renderMe() {
       kv('Login sebagai', o.role === 'admin' ? 'Admin' : 'Anggota'),
       kv('Divisi', o.divisi.length ? h('div', { class: 'dchips' }, o.divisi.map((d) => h('span', { class: 'dchip', text: d }))) : (o.role === 'admin' ? 'Semua (admin)' : '—')),
       kv('Suara bawaan', '🔊 ' + Sched.soundInfo(o.org_sound)[1]),
+      kv('Jabatan', o.member_jabatan || '— (isi di web › Anggota)'),
       kv('Popup muncul untuk', o.role === 'admin' && !o.divisi.length ? 'Pengingat "Semua"' : ['Semua', ...o.divisi].join(', ')),
     ]));
   });

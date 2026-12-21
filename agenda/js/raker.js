@@ -224,6 +224,7 @@ function vProgram(app) {
       el('div', { class: 'title', text: d(r, 'Program') }),
       goalEditor('program', r),
       el('div', { class: 'meta' }, [el('div', null, [el('small', { text: 'Target' }), d(r, 'Target') || '–']), el('div', null, [el('small', { text: 'Kebutuhan' }), d(r, 'Kebutuhan / Anggaran') || '–'])]),
+      picSelect('program', r, 'PIC', 'PIC (jabatan)'),
       el('div', { class: 'sched' }, [
         el('div', null, [el('label', { text: 'WAKTU' }), (function () { var i = el('input', { type: 'text' }); i.value = v(r, 'Waktu') || ''; i.addEventListener('change', function () { setv(r, 'Waktu', i.value); save('program', r, 'Waktu', i.value); }); return i; })()]),
         monthSelect('program', r, 'Bulan mulai', 'Mulai'), monthSelect('program', r, 'Bulan selesai', 'Selesai'),
@@ -389,7 +390,7 @@ function vGoals(app) {
     areaInput('goals', r, 'Catatan', 'Catatan pembahasan', 'Hasil diskusi, keputusan rapat')]));
   // waktu
   g.appendChild(el('div', { class: 'card s4' }, [el('h3', { text: 'Waktu dan penanggung jawab' }), el('p', { class: 'hint', text: 'Jadwal, PIC, anggaran, dan status goal.' }),
-    el('div', { class: 'field' }, [textInput('goals', r, 'PIC', 'PIC', false, 'text', 'Nama penanggung jawab')]),
+    picSelect('goals', r, 'PIC', 'PIC (jabatan)'),
     el('div', { class: 'two' }, [el('div', { class: 'field' }, [textInput('goals', r, 'Waktu mulai', 'Mulai', false, 'date')]), el('div', { class: 'field' }, [textInput('goals', r, 'Waktu selesai', 'Selesai', false, 'date')])]),
     el('div', { class: 'field' }, [textInput('goals', r, 'Tenggat', 'Tenggat', false, 'date')]),
     el('div', { class: 'field' }, [textInput('goals', r, 'Anggaran', 'Anggaran', false, 'text', 'contoh: Rp5.000.000')]),
@@ -400,12 +401,12 @@ function vGoals(app) {
   var sc = el('div', { class: 'card s7' }, [el('h3', { text: 'Langkah kerja' }), el('p', { class: 'hint', text: steps.length ? steps.filter(function (x) { return d(x, 'Status') === 'Selesai'; }).length + ' dari ' + steps.length + ' langkah selesai.' : 'Pecah goal menjadi langkah-langkah kecil dengan PIC dan tenggat.' })]);
   steps.forEach(function (x) {
     sc.appendChild(el('div', { class: 'step' }, [
-      el('div', null, [el('b', { style: 'font-size:13.5px;color:var(--ink)', text: d(x, 'Langkah') }), el('div', { class: 'muted', style: 'font-size:12px', text: [d(x, 'PIC') ? 'PIC ' + d(x, 'PIC') : '', v(x, 'Tenggat') ? 'tenggat ' + fmtDate(v(x, 'Tenggat')) : ''].filter(Boolean).join(' · ') })]),
+      el('div', null, [el('b', { style: 'font-size:13.5px;color:var(--ink)', text: d(x, 'Langkah') }), el('div', { class: 'muted', style: 'font-size:12px;margin:2px 0 4px', text: v(x, 'Tenggat') ? 'tenggat ' + fmtDate(v(x, 'Tenggat')) : '' }), picSelect('steps', x, 'PIC')]),
       plainInput('steps', x, 'Tenggat', 'date'),
       segment([['Belum mulai', 's-wait'], ['Berjalan', 's-run'], ['Selesai', 's-ok']], d(x, 'Status') || 'Belum mulai', function (s) { setv(x, 'Status', s); save('steps', x, 'Status', s); })
     ]));
   });
-  var nl = el('input', { type: 'text', placeholder: 'Langkah baru, contoh: Konsultasi notaris untuk akta PT' }), np = el('input', { type: 'text', placeholder: 'PIC' }), nt = el('input', { type: 'date' });
+  var nl = el('input', { type: 'text', placeholder: 'Langkah baru, contoh: Konsultasi notaris untuk akta PT' }), np = (function () { var s = el('select'); picOptions('').forEach(function (o) { s.appendChild(el('option', { value: o[0], text: o[1] })); }); return s; })(), nt = el('input', { type: 'date' });
   var addb = el('button', { class: 'btn gold', text: '+ Tambah langkah', onclick: function () { if (!nl.value.trim()) { toast('Isi nama langkah dulu', true); return; } addb.disabled = true; add('steps', { 'Goal': gk, 'Langkah': nl.value.trim(), 'PIC': np.value.trim(), 'Tenggat': nt.value, 'Status': 'Belum mulai' }, 'Langkah ditambahkan ✓'); } });
   sc.appendChild(el('div', { style: 'display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:14px', class: 'addstep' }, [nl, np, nt])); sc.appendChild(el('div', { style: 'margin-top:10px' }, [addb]));
   g.appendChild(sc);

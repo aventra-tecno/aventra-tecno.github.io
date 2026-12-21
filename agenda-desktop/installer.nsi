@@ -1,7 +1,7 @@
 ; Installer Aventra Agenda (NSIS) — compile: makensis installer.nsi
 Unicode true
 !define APPNAME "Aventra Agenda"
-!define VERSION "1.6.1"
+!define VERSION "1.7.0"
 !define EXE "Aventra Agenda.exe"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\AventraAgenda"
 !define RUNKEY "Software\Microsoft\Windows\CurrentVersion\Run"

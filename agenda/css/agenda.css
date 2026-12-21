@@ -73,3 +73,7 @@ html.no-scroll, html.no-scroll body { overflow: hidden; }
 
 /* v1.0.4 · menu samping bisa digulir di layar pendek */
 @media (min-width:901px) { aside { overflow-y:auto; scrollbar-width:thin; } aside .side-foot { padding-top:14px; } }
+
+/* v1.1.0 · PIC per jabatan */
+.picsel { width:100%; }
+.step .picsel { max-width:340px; height:34px; padding:4px 8px; font-size:12.5px; }
