@@ -1,7 +1,7 @@
 /* Aventra Agenda · inti aplikasi: koneksi Supabase, login, organisasi, simpan data, menu */
 var CFG = null, SB = null, SESSION = null, ORGS = [], ORG = null, ME = null, USER = null;
 var D = null, TAB = 'pengingat', F = { div: 'Semua', goal: 'Semua', p26div: 'Semua' };
-var APP_VERSION = '1.1.0';
+var APP_VERSION = '1.2.0';
 var TABLE_KEYS = ['program', 'goals', 'kpi', 'p26', 'renstra', 'renja', 'kpiDiv', 'steps', 'effJob', 'effBlock', 'effAns'];
 
 var ICON = {
@@ -16,7 +16,7 @@ var ICON = {
   anggota: 'M16 11a3 3 0 100-6 3 3 0 000 6zm-8 0a3 3 0 100-6 3 3 0 000 6zm0 2c-2.7 0-8 1.3-8 4v3h16v-3c0-2.7-5.3-4-8-4zm8 0c-.3 0-.7 0-1.1.1 1.3.9 2.1 2.2 2.1 3.9v3h7v-3c0-2.7-5.3-4-8-4z'
 };
 var ALL_TABS = [['ringkasan', 'Ringkasan', 'raker'], ['pengingat', 'Pengingat'], ['jadwal', 'Jadwal 2027', 'raker'], ['p26', 'Program 2026', 'raker'],
-  ['program', 'Program 2027', 'raker'], ['renstra', 'Renstra & Renja', 'raker'], ['goals', 'Goals 2027', 'raker'], ['kpi', 'KPI Marketing', 'raker'], ['anggota', 'Anggota', 'admin']];
+  ['program', 'Program 2027', 'raker'], ['renstra', 'Renstra & Renja', 'raker'], ['goals', 'Goals 2027', 'raker'], ['kpi', 'KPI Office', 'raker'], ['anggota', 'Anggota', 'admin']];
 var TABS = ALL_TABS;
 var SUB = {
   ringkasan: 'Gambaran progres seluruh program, goals, dan keputusan Raker. Semua angka dihitung langsung dari database.',
@@ -26,7 +26,7 @@ var SUB = {
   p26: 'Putuskan program 2026 mana yang dilanjutkan, lalu masukkan langsung ke Program 2027.',
   renstra: 'Renstra = rencana 1 tahun. Renja = rencana jangka panjang. Isi target yang disepakati dan tambahkan program atau sasaran baru.',
   goals: 'Enam goals perusahaan 2027: detail, teknis, PIC, waktu, langkah kerja, dan program pendukung setiap goal.',
-  kpi: 'KPI Prioritas Digital Marketing. Skor akhir = bobot × capaian; minimal 80% untuk insentif penuh.',
+  kpi: 'Persentase capaian KPI setiap jabatan. Skor = bobot × capaian; minimal 80% untuk insentif penuh. Setiap jabatan hanya melihat dan mengisi KPI-nya sendiri.',
   anggota: 'Akun per divisi, peran admin, dan riwayat perubahan data.'
 };
 var STATUS = [['Belum mulai', 's-wait'], ['Berjalan', 's-run'], ['Selesai', 's-ok'], ['Tertunda', 's-bad']];
@@ -65,7 +65,8 @@ function myDivisi() { return (ME && ME.divisi) || []; }
 function canEdit(key, r) {
   if (isAdmin()) return true;
   if (ADMIN_ONLY[key]) return false;
-  var owner = key === 'kpi' ? 'Marketing' : (OWNER[key] ? d(r, OWNER[key]) : '');
+  if (key === 'kpi') return picMatch(v(r, 'Jabatan'));
+  var owner = OWNER[key] ? d(r, OWNER[key]) : '';
   return !owner || myDivisi().indexOf(owner) >= 0;
 }
 function errMsg(e) { return (e && (e.message || e.error_description)) || String(e); }
@@ -98,7 +99,7 @@ function picSelect(key, r, header, label) {
 
 /* ---------- simpan ke database ---------- */
 function save(key, row, header, value, after) {
-  if (!canEdit(key, row)) { toast(ADMIN_ONLY[key] ? 'Hanya admin yang bisa mengubah bagian ini.' : 'Hanya divisi ' + (key === 'kpi' ? 'Marketing' : d(row, OWNER[key])) + ' atau admin yang bisa mengubah ini.', true); return; }
+  if (!canEdit(key, row)) { toast(ADMIN_ONLY[key] ? 'Hanya admin yang bisa mengubah bagian ini.' : key === 'kpi' ? 'KPI ini milik jabatan ' + (d(row, 'Jabatan') || '-') + '. Hanya jabatan tersebut atau admin yang bisa mengisi.' : 'Hanya divisi ' + d(row, OWNER[key]) + ' atau admin yang bisa mengubah ini.', true); return; }
   toast('Menyimpan…');
   SB.rpc('ag_update_cell', { p_row: row._row, p_header: header, p_value: value === null || value === undefined ? '' : String(value) }).then(function (res) {
     if (res.error) { toast('Gagal menyimpan: ' + errMsg(res.error), true); return; }

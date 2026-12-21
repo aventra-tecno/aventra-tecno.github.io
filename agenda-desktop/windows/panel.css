@@ -183,3 +183,5 @@ button { font: inherit; cursor: pointer; }
 
 /* v1.7.1: muat ulang otomatis tanpa animasi (tidak berkedip) */
 #list.noanim .item, #list.noanim * { animation: none !important; }
+/* v1.8.0: judul per bulan */
+.grp.month { color: var(--navy, #1E2266); font-size: 12.5px; letter-spacing: .1em; padding-top: 14px; border-top: 1px dashed #DCDEE9; margin-top: 6px; }

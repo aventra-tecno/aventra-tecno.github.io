@@ -77,3 +77,19 @@ html.no-scroll, html.no-scroll body { overflow: hidden; }
 /* v1.1.0 · PIC per jabatan */
 .picsel { width:100%; }
 .step .picsel { max-width:340px; height:34px; padding:4px 8px; font-size:12.5px; }
+
+/* v1.2.0: KPI Office */
+.kpisum .kpij { display: flex; align-items: center; gap: 16px; cursor: pointer; transition: box-shadow .15s, border-color .15s; border: 2px solid transparent; }
+.kpisum .kpij:hover { box-shadow: 0 6px 20px rgba(20,23,63,.08); }
+.kpisum .kpij.on { border-color: #B8924A; }
+.kpisum .kpij .title { font-weight: 700; font-size: 15px; }
+.kpibar { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.kpibar .track { flex: 1; height: 10px; border-radius: 99px; background: #EEEFF4; overflow: hidden; }
+.kpibar .track i { display: block; height: 100%; border-radius: 99px; transition: width .3s; }
+.kpibar b { font-size: 13px; min-width: 76px; text-align: right; }
+/* v1.2.0: pengingat per bulan */
+.mon-title { display: flex; align-items: center; gap: 10px; margin: 22px 0 10px; font-weight: 800; letter-spacing: .08em; font-size: 13px; color: #1E2266; }
+.mon-title:first-child { margin-top: 0; }
+.mon-title em { font-style: normal; font-weight: 700; font-size: 11px; background: #EEEFF4; color: #555a7a; border-radius: 99px; padding: 2px 9px; letter-spacing: 0; }
+.mon-title.now { color: #B8924A; }
+.mon-title::after { content: ''; flex: 1; height: 1px; background: #E3E5EE; }

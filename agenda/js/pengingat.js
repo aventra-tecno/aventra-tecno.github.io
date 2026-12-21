@@ -16,6 +16,7 @@ function toLocalInput(x) { var t = new Date(x); return t.getFullYear() + '-' + p
 function whenText(x) { return x ? Sched.fmtDate(x, true) : '–'; }
 
 /* ---------- data ---------- */
+var BULAN_PANJANG = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 async function loadRem() {
   if (!SB || !ORG) return;
   var a = await SB.from('ag_reminders').select('*').eq('org_id', ORG.org_id).order('next_run_at', { ascending: true, nullsFirst: false });
@@ -67,10 +68,23 @@ function vPengingat(app) {
   g.appendChild(tile('Untuk saya', aktif.filter(forMe).length, (myDivisi().join(', ') || 'Semua') + ' + Semua', '#1E2266', 's3 k2'));
   app.appendChild(g);
 
-  var wrap = el('div', { class: 'cards' });
-  if (!aktif.length) wrap.appendChild(el('div', { class: 'card muted', text: 'Belum ada pengingat aktif untuk pilihan ini. Tekan "+ Pengingat baru".' }));
-  aktif.forEach(function (r) { wrap.appendChild(remCard(r)); });
-  app.appendChild(wrap);
+  // dikelompokkan per bulan: DESEMBER, JANUARI 2027, FEBRUARI 2027, ...
+  if (!aktif.length) app.appendChild(el('div', { class: 'cards' }, [el('div', { class: 'card muted', text: 'Belum ada pengingat aktif untuk pilihan ini. Tekan "+ Pengingat baru".' })]));
+  var whenR = function (r) { var st = REM_STATE[r.id] || {}; if (st.snooze_until && new Date(st.snooze_until) > now) return new Date(st.snooze_until); return r.next_run_at ? new Date(r.next_run_at) : null; };
+  var items = aktif.map(function (r) { return { r: r, t: whenR(r) }; }).sort(function (x, y) { return (x.t ? x.t.getTime() : 9e15) - (y.t ? y.t.getTime() : 9e15); });
+  var curKey = null, wrap = null;
+  items.forEach(function (x) {
+    var key = x.t ? x.t.getFullYear() * 100 + x.t.getMonth() : 0;
+    if (key !== curKey) {
+      curKey = key;
+      var cnt = items.filter(function (y) { return (y.t ? y.t.getFullYear() * 100 + y.t.getMonth() : 0) === key; }).length;
+      var isNow = x.t && x.t.getFullYear() === now.getFullYear() && x.t.getMonth() === now.getMonth();
+      var lab = x.t ? BULAN_PANJANG[x.t.getMonth()].toUpperCase() + (x.t.getFullYear() !== now.getFullYear() ? ' ' + x.t.getFullYear() : '') + (isNow ? ' · BULAN INI' : '') : 'TANPA JADWAL';
+      app.appendChild(el('div', { class: 'mon-title' + (isNow ? ' now' : '') }, [lab, el('em', { text: cnt + ' pengingat' })]));
+      wrap = el('div', { class: 'cards' }); app.appendChild(wrap);
+    }
+    wrap.appendChild(remCard(x.r));
+  });
   if (selesai.length) {
     app.appendChild(el('div', { class: 'sec-title', text: 'Sudah lewat / nonaktif (' + selesai.length + ')' }));
     var w2 = el('div', { class: 'cards' });

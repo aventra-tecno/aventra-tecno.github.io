@@ -116,7 +116,16 @@ function renderList() {
   });
   const tomorrow = new Date(now); tomorrow.setDate(now.getDate() + 1);
   const groups = [['Hari ini', (x) => x.t && sameDay(x.t, now), 'today'], ['Besok', (x) => x.t && sameDay(x.t, tomorrow)],
-    ['7 hari ke depan', (x) => x.t && x.t <= weekEnd], ['Nanti', (x) => !!x.t], ['Nonaktif / sudah lewat', () => true]];
+    ['7 hari ke depan', (x) => x.t && x.t <= weekEnd]];
+  // sisanya dikelompokkan per bulan: JANUARI, FEBRUARI, ... (tahun ditulis bila beda tahun)
+  const BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  const mk = (t) => t.getFullYear() * 100 + t.getMonth();
+  const months = [...new Set(list.filter((x) => x.t && x.t > weekEnd).map((x) => mk(x.t)))].sort((a, b) => a - b);
+  months.forEach((k) => {
+    const y = Math.floor(k / 100), m = k % 100;
+    groups.push([BLN[m] + (y !== now.getFullYear() ? ' ' + y : '') + (y === now.getFullYear() && m === now.getMonth() ? ' (sisa bulan ini)' : ''), (x) => x.t && mk(x.t) === k, 'month']);
+  });
+  groups.push(['Nonaktif / sudah lewat', () => true]);
   list.sort((a, b) => (a.t ? a.t.getTime() : 9e15) - (b.t ? b.t.getTime() : 9e15));
   const out = [], used = new Set();
   for (const [label, fn, cls] of groups) {
