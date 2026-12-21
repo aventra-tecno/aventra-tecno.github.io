@@ -1,7 +1,7 @@
 /* Aventra Agenda · inti aplikasi: koneksi Supabase, login, organisasi, simpan data, menu */
 var CFG = null, SB = null, SESSION = null, ORGS = [], ORG = null, ME = null, USER = null;
-var D = null, TAB = 'pengingat', F = { div: 'Semua', goal: 'Semua', p26div: 'Semua' };
-var APP_VERSION = '1.2.1';
+var D = null, TAB = 'pengingat', F = { div: 'Semua', goal: 'Semua', p26div: 'Semua', jdiv: 'Semua' };
+var APP_VERSION = '1.3.0';
 var TABLE_KEYS = ['program', 'goals', 'kpi', 'p26', 'renstra', 'renja', 'kpiDiv', 'steps', 'effJob', 'effBlock', 'effAns'];
 
 var ICON = {
@@ -66,9 +66,27 @@ function canEdit(key, r) {
   if (isAdmin()) return true;
   if (ADMIN_ONLY[key]) return false;
   if (key === 'kpi') return picMatch(v(r, 'Jabatan'));
+  if (key === 'goals') return picMatch(v(r, 'PIC'));
+  if (key === 'steps') return picMatch(v(r, 'PIC')) || (D.goals || []).some(function (g) { return goalKey(d(g, 'Goals 2027')) === d(r, 'Goal') && picMatch(v(g, 'PIC')); });
   var owner = OWNER[key] ? d(r, OWNER[key]) : '';
   return !owner || myDivisi().indexOf(owner) >= 0;
 }
+function lockMsg(key, r) {
+  if (ADMIN_ONLY[key]) return 'Hanya admin yang bisa mengisi bagian ini.';
+  if (key === 'kpi') return 'KPI ini milik jabatan ' + (d(r, 'Jabatan') || '-') + '. Hanya jabatan tersebut atau admin yang bisa mengisi.';
+  if (key === 'goals') return 'Hanya PIC goal ini (' + (d(r, 'PIC') || 'belum ditentukan') + ') atau admin yang bisa mengisi.';
+  if (key === 'steps') return 'Hanya PIC langkah, PIC goal, atau admin yang bisa mengisi.';
+  return 'Hanya divisi ' + (OWNER[key] ? d(r, OWNER[key]) : '-') + ' atau admin yang bisa mengisi.';
+}
+// kunci semua isian di dalam node bila yang login tidak berhak (tombol bertanda .keep tetap aktif)
+function lockIf(node, ok, msg) {
+  if (ok || !node) return node;
+  node.classList.add('locked');
+  node.querySelectorAll('input,select,textarea,button').forEach(function (x) { if (!x.closest('.keep')) x.disabled = true; });
+  node.appendChild(el('div', { class: 'lockinfo', text: '🔒 ' + msg }));
+  return node;
+}
+function canDiv(dv) { return isAdmin() || myDivisi().indexOf(dv) >= 0; }
 function errMsg(e) { return (e && (e.message || e.error_description)) || String(e); }
 
 /* ---------- PIC: dipilih dari jabatan anggota ---------- */
@@ -99,7 +117,7 @@ function picSelect(key, r, header, label) {
 
 /* ---------- simpan ke database ---------- */
 function save(key, row, header, value, after) {
-  if (!canEdit(key, row)) { toast(ADMIN_ONLY[key] ? 'Hanya admin yang bisa mengubah bagian ini.' : key === 'kpi' ? 'KPI ini milik jabatan ' + (d(row, 'Jabatan') || '-') + '. Hanya jabatan tersebut atau admin yang bisa mengisi.' : 'Hanya divisi ' + d(row, OWNER[key]) + ' atau admin yang bisa mengubah ini.', true); return; }
+  if (!canEdit(key, row)) { toast(lockMsg(key, row), true); return; }
   toast('Menyimpan…');
   SB.rpc('ag_update_cell', { p_row: row._row, p_header: header, p_value: value === null || value === undefined ? '' : String(value) }).then(function (res) {
     if (res.error) { toast('Gagal menyimpan: ' + errMsg(res.error), true); return; }

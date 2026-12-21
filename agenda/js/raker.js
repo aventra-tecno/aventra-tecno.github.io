@@ -193,17 +193,21 @@ function vJadwal(app) {
     return el('div', { class: 'gr' }, [el('div', { class: 'gl' }, [el('b', { text: label }), sub ? el('small', { text: sub }) : null]), trk]);
   }
   function group(t) { gt.appendChild(el('div', { class: 'grp', text: t })); }
-  group('Renstra 2027 · sasaran 1 tahun');
-  D.renstra.forEach(function (r) { gt.appendChild(row(d(r, 'Sasaran'), v(r, 'Target disepakati') ? 'Disepakati: ' + d(r, 'Target disepakati') : 'Usulan: ' + d(r, 'Target 2027'), 1, 12, 'rs', d(r, 'Target disepakati') || d(r, 'Target 2027'))); });
-  divisiList().forEach(function (dv) {
+  var jt = el('div', { class: 'chips', style: 'margin-bottom:14px' }, ['Semua'].concat(divisiList()).map(function (x) {
+    return el('button', { class: F.jdiv === x ? 'on' : '', text: x === 'Semua' ? 'Semua divisi' : x, onclick: function () { F.jdiv = x; render(); } }); }));
+  app.appendChild(jt);
+  var all = F.jdiv === 'Semua';
+  if (all) group('Renstra 2027 · sasaran 1 tahun');
+  if (all) D.renstra.forEach(function (r) { gt.appendChild(row(d(r, 'Sasaran'), v(r, 'Target disepakati') ? 'Disepakati: ' + d(r, 'Target disepakati') : 'Usulan: ' + d(r, 'Target 2027'), 1, 12, 'rs', d(r, 'Target disepakati') || d(r, 'Target 2027'))); });
+  divisiList().filter(function (dv) { return all || dv === F.jdiv; }).forEach(function (dv) {
     group('Program 2027 · ' + dv);
     D.program.filter(function (r) { return d(r, 'Divisi') === dv; }).forEach(function (r) {
       var st = d(r, 'Status') || 'Belum mulai', pr = num(v(r, 'Progres (%)'));
       gt.appendChild(row(d(r, 'Program'), (d(r, 'Waktu') || '') + (v(r, 'Tenggat') ? ' · tenggat ' + fmtDate(v(r, 'Tenggat')) : ''), num(v(r, 'Bulan mulai')), num(v(r, 'Bulan selesai')), SCLS[st], st + ' · ' + pr + '%', pr, v(r, 'Tenggat')));
     });
   });
-  group('Renja · sasaran jangka panjang di 2027');
-  D.renja.forEach(function (r) {
+  if (all) group('Renja · sasaran jangka panjang di 2027');
+  if (all) D.renja.forEach(function (r) {
     var st = d(r, 'Status'), off = st === 'Tertunda', done = st === 'Selesai';
     gt.appendChild(row(d(r, 'Kode') + ' · ' + d(r, 'Sasaran'), d(r, 'Catatan'), 1, 12, off ? 'off' : done ? 's-ok' : 'rj', off ? 'Ditunda di 2027' : done ? 'Selesai' : st || 'Belum mulai'));
   });
@@ -213,6 +217,7 @@ function vJadwal(app) {
 
 /* ---------- Program 2027 ---------- */
 function vProgram(app) {
+  if (!F.progInit) { F.progInit = 1; if (!isAdmin() && myDivisi().length && divisiList().indexOf(myDivisi()[0]) >= 0) F.div = myDivisi()[0]; }
   var fl = el('div', { class: 'filters' });
   fl.appendChild(el('div', { class: 'chips' }, ['Semua'].concat(divisiList()).map(function (x) { return el('button', { class: F.div === x ? 'on' : '', text: x, onclick: function () { F.div = x; render(); } }); })));
   var gs = el('select'); ['Semua goals'].concat(GOALS, [NONE]).forEach(function (x) { var o = el('option', { value: x, text: x === 'Semua goals' ? 'Filter: semua goals' : 'Goal: ' + x }); if (F.goal === x) o.selected = true; gs.appendChild(o); });
@@ -220,7 +225,7 @@ function vProgram(app) {
   app.appendChild(fl);
   var wrap = el('div', { class: 'cards' });
   D.program.filter(function (r) { return (F.div === 'Semua' || d(r, 'Divisi') === F.div) && (F.goal === 'Semua goals' || F.goal === 'Semua' || goalsOf(r).indexOf(F.goal) >= 0); }).forEach(function (r) {
-    wrap.appendChild(el('div', { class: 'card pc' }, [
+    wrap.appendChild(lockIf(el('div', { class: 'card pc' }, [
       el('div', { class: 'head' }, [el('span', { class: 'tag', text: d(r, 'Divisi') + ' · ' + d(r, 'PIC') }), d(r, 'Prioritas') ? el('span', { class: 'badge ' + d(r, 'Prioritas'), text: d(r, 'Prioritas') }) : null]),
       el('div', { class: 'title', text: d(r, 'Program') }),
       goalEditor('program', r),
@@ -235,8 +240,8 @@ function vProgram(app) {
       segment(STATUS, d(r, 'Status') || 'Belum mulai', function (s) { setv(r, 'Status', s); save('program', r, 'Status', s); }),
       progressInput('program', r, 'Progres (%)'),
       textInput('program', r, 'Catatan', 'Catatan', true),
-      remButton(r)
-    ]));
+      el('div', { class: 'keep' }, [remButton(r)])
+    ]), canEdit('program', r), 'Hanya divisi ' + d(r, 'Divisi') + ' dan admin yang bisa mengisi program ini.'));
   });
   if (!wrap.children.length) wrap.appendChild(el('div', { class: 'muted', text: 'Tidak ada program untuk filter ini.' }));
   app.appendChild(wrap);
@@ -266,7 +271,7 @@ function vP26(app) {
   var wrap = el('div', { class: 'cards' });
   L.filter(function (r) { return F.p26div === 'Semua' || d(r, 'Divisi') === F.p26div; }).forEach(function (r) {
     var st = d(r, 'Status 2026'), cls = /tidak|belum/i.test(st) ? 's-bad' : /sebagian|awal|di surabaya/i.test(st) ? 's-run' : 's-ok';
-    wrap.appendChild(el('div', { class: 'card pc' }, [
+    wrap.appendChild(lockIf(el('div', { class: 'card pc' }, [
       el('div', { class: 'head' }, [el('span', { class: 'tag', text: d(r, 'Divisi') }), el('span', { class: 'pill ' + cls, text: st })]),
       el('div', { class: 'title', text: d(r, 'Program') }),
       goalEditor('p26', r),
@@ -275,7 +280,7 @@ function vP26(app) {
       segment(LANJUT, d(r, 'Lanjut ke 2027?'), function (s) { setv(r, 'Lanjut ke 2027?', s); save('p26', r, 'Lanjut ke 2027?', s, function () { if (TAB === 'p26') render(); }); }),
       carryButton(r),
       el('div', { style: 'margin-top:12px' }, [textInput('p26', r, 'Catatan', 'Catatan', true)])
-    ]));
+    ]), canEdit('p26', r), 'Hanya divisi ' + d(r, 'Divisi') + ' dan admin yang bisa mengisi.'));
   });
   app.appendChild(wrap);
 }
@@ -316,7 +321,7 @@ function vRenstra(app) {
   D.renstra.forEach(function (r) {
     g.appendChild(el('div', { class: 'card pc' }, [el('div', { class: 'title', style: 'margin-top:0', text: d(r, 'Sasaran') }),
       el('div', { class: 'meta' }, [el('div', null, [el('small', { text: 'Target usulan' }), d(r, 'Target 2027')]), el('div', null, [el('small', { text: 'Keterangan' }), d(r, 'Keterangan') || '–'])]),
-      saveField('renstra', r, 'Target disepakati', 'Target disepakati', 'contoh: ' + (d(r, 'Target 2027') || 'Rp750 juta'))]));
+      lockIf(el('div', null, [saveField('renstra', r, 'Target disepakati', 'Target disepakati', 'contoh: ' + (d(r, 'Target 2027') || 'Rp750 juta'))]), isAdmin(), 'Hanya admin yang bisa mengisi Renstra.')]));
   });
   app.appendChild(g);
   var forms = el('div', { class: 'g', style: 'margin-top:18px' });
@@ -324,14 +329,15 @@ function vRenstra(app) {
     ['Sasaran', 'Sasaran', 'text', 'contoh: Biaya operasional', true], ['Target 2027', 'Target usulan', 'text', 'contoh: Turun 10%', true], ['Keterangan', 'Keterangan', 'text', 'opsional', false, true]
   ], null, 'Sasaran ditambahkan ✓'); f1.classList.add('s5');
   var f2 = addForm('Tambah program kerja 2027', 'program', [
-    ['Divisi', 'Divisi', 'select', [''].concat(divisiList()), true], ['Prioritas', 'Prioritas', 'select', ['', 'Tinggi', 'Sedang', 'Rendah']],
+    ['Divisi', 'Divisi', 'select', [''].concat(divisiList().filter(canDiv)), true], ['Prioritas', 'Prioritas', 'select', ['', 'Tinggi', 'Sedang', 'Rendah']],
     ['Program', 'Nama program', 'text', 'contoh: Otomatisasi laporan harian cabang', true, true],
     ['Waktu', 'Waktu', 'text', 'contoh: Januari–Maret'], ['Tenggat', 'Tenggat', 'date'],
     ['Bulan mulai', 'Bulan mulai', 'month'], ['Bulan selesai', 'Bulan selesai', 'month'],
     ['Target', 'Target', 'text', 'contoh: Laporan selesai H+1'], ['Kebutuhan / Anggaran', 'Kebutuhan / anggaran', 'text', 'opsional'],
     ['Goals didukung', 'Mendukung goals 2027', 'goals']
   ], { 'Status': 'Belum mulai', 'Progres (%)': 0 }, 'Program ditambahkan ✓'); f2.classList.add('s7');
-  forms.appendChild(f2); forms.appendChild(f1);
+  if (isAdmin() || myDivisi().length) forms.appendChild(f2);
+  if (isAdmin()) forms.appendChild(f1);
   app.appendChild(forms);
 
   app.appendChild(el('div', { class: 'sec-title', text: 'Renja 2026–2030 · rencana jangka panjang' }));
@@ -340,7 +346,7 @@ function vRenstra(app) {
     g2.appendChild(el('div', { class: 'card pc' }, [
       el('div', { class: 'head' }, [el('span', { class: 'tag', text: 'Sasaran ' + d(r, 'Kode') }), el('span', { class: 'muted', text: 'Posisi akhir 2026: ' + d(r, 'Posisi akhir 2026') })]),
       el('div', { class: 'title', text: d(r, 'Sasaran') }), el('div', { class: 'muted', style: 'margin-bottom:10px', text: d(r, 'Catatan') }),
-      segment(STATUS, d(r, 'Status'), function (s) { setv(r, 'Status', s); save('renja', r, 'Status', s); })
+      lockIf(el('div', null, [segment(STATUS, d(r, 'Status'), function (s) { setv(r, 'Status', s); save('renja', r, 'Status', s); })]), isAdmin(), 'Hanya admin yang bisa mengubah status Renja.')
     ]));
   });
   app.appendChild(g2);
@@ -350,7 +356,7 @@ function vRenstra(app) {
     ['Sasaran', 'Sasaran atau program jangka panjang', 'text', 'contoh: Margin profit 20% pada 2029', true, true],
     ['Posisi akhir 2026', 'Posisi saat ini', 'text', 'contoh: 15%'], ['Catatan', 'Catatan / tahun target', 'text', 'contoh: Target 2029']
   ], { 'Kode': next, 'Status': 'Belum mulai' }, 'Sasaran Renja ditambahkan ✓');
-  f3.style.marginTop = '18px'; app.appendChild(f3);
+  f3.style.marginTop = '18px'; if (isAdmin()) app.appendChild(f3);
 }
 
 /* ---------- Goals ---------- */
@@ -383,33 +389,35 @@ function vGoals(app) {
     el('div', { class: 'line', text: [d(r, 'Status') || 'Belum mulai', v(r, 'PIC') ? 'PIC ' + d(r, 'PIC') : 'PIC belum diisi', v(r, 'Tenggat') ? 'tenggat ' + fmtDate(v(r, 'Tenggat')) : 'tenggat belum diisi', sup.length + ' program pendukung'].join(' · ') })
   ])]));
   // detail
-  g.appendChild(el('div', { class: 'card s8' }, [el('h3', { text: 'Detail dan rencana' }), el('p', { class: 'hint', text: 'Tersimpan otomatis setelah Anda selesai mengetik dan pindah kolom.' }),
+  var gok = canEdit('goals', r), gmsg = 'Hanya PIC goal ini (' + (d(r, 'PIC') || 'belum ditentukan') + ') dan admin yang bisa mengisi.';
+  g.appendChild(lockIf(el('div', { class: 'card s8' }, [el('h3', { text: 'Detail dan rencana' }), el('p', { class: 'hint', text: 'Tersimpan otomatis setelah Anda selesai mengetik dan pindah kolom.' }),
     areaInput('goals', r, 'Detail', 'Detail / latar belakang', 'Apa yang ingin dicapai dan kenapa penting'),
     areaInput('goals', r, 'Teknis pelaksanaan', 'Teknis pelaksanaan', 'Cara menjalankan, tahapan besar, siapa terlibat'),
     areaInput('goals', r, 'Indikator keberhasilan', 'Indikator keberhasilan', 'Ukuran berhasil, misalnya angka atau dokumen yang terbit'),
     el('div', { class: 'two' }, [areaInput('goals', r, 'Risiko / kendala', 'Risiko / kendala', 'Apa yang bisa menghambat'), areaInput('goals', r, 'Dukungan dibutuhkan', 'Dukungan dibutuhkan', 'Dari divisi lain atau manajemen')]),
-    areaInput('goals', r, 'Catatan', 'Catatan pembahasan', 'Hasil diskusi, keputusan rapat')]));
+    areaInput('goals', r, 'Catatan', 'Catatan pembahasan', 'Hasil diskusi, keputusan rapat')]), gok, gmsg));
   // waktu
-  g.appendChild(el('div', { class: 'card s4' }, [el('h3', { text: 'Waktu dan penanggung jawab' }), el('p', { class: 'hint', text: 'Jadwal, PIC, anggaran, dan status goal.' }),
+  g.appendChild(lockIf(el('div', { class: 'card s4' }, [el('h3', { text: 'Waktu dan penanggung jawab' }), el('p', { class: 'hint', text: 'Jadwal, PIC, anggaran, dan status goal.' }),
     picSelect('goals', r, 'PIC', 'PIC (jabatan)'),
     el('div', { class: 'two' }, [el('div', { class: 'field' }, [textInput('goals', r, 'Waktu mulai', 'Mulai', false, 'date')]), el('div', { class: 'field' }, [textInput('goals', r, 'Waktu selesai', 'Selesai', false, 'date')])]),
     el('div', { class: 'field' }, [textInput('goals', r, 'Tenggat', 'Tenggat', false, 'date')]),
     el('div', { class: 'field' }, [textInput('goals', r, 'Anggaran', 'Anggaran', false, 'text', 'contoh: Rp5.000.000')]),
     el('span', { class: 'fl', text: 'STATUS' }), segment(STATUS, d(r, 'Status') || 'Belum mulai', function (s) { setv(r, 'Status', s); save('goals', r, 'Status', s); }),
-    progressInput('goals', r, 'Progres (%)')]));
+    progressInput('goals', r, 'Progres (%)')]), gok, gmsg));
   // langkah kerja
   var steps = D.steps.filter(function (x) { return d(x, 'Goal') === gk; });
   var sc = el('div', { class: 'card s7' }, [el('h3', { text: 'Langkah kerja' }), el('p', { class: 'hint', text: steps.length ? steps.filter(function (x) { return d(x, 'Status') === 'Selesai'; }).length + ' dari ' + steps.length + ' langkah selesai.' : 'Pecah goal menjadi langkah-langkah kecil dengan PIC dan tenggat.' })]);
   steps.forEach(function (x) {
-    sc.appendChild(el('div', { class: 'step' }, [
+    sc.appendChild(lockIf(el('div', { class: 'step' }, [
       el('div', null, [el('b', { style: 'font-size:13.5px;color:var(--ink)', text: d(x, 'Langkah') }), el('div', { class: 'muted', style: 'font-size:12px;margin:2px 0 4px', text: v(x, 'Tenggat') ? 'tenggat ' + fmtDate(v(x, 'Tenggat')) : '' }), picSelect('steps', x, 'PIC')]),
       plainInput('steps', x, 'Tenggat', 'date'),
       segment([['Belum mulai', 's-wait'], ['Berjalan', 's-run'], ['Selesai', 's-ok']], d(x, 'Status') || 'Belum mulai', function (s) { setv(x, 'Status', s); save('steps', x, 'Status', s); })
-    ]));
+    ]), canEdit('steps', x), 'Hanya PIC langkah, PIC goal, atau admin.'));
   });
   var nl = el('input', { type: 'text', placeholder: 'Langkah baru, contoh: Konsultasi notaris untuk akta PT' }), np = (function () { var s = el('select'); picOptions('').forEach(function (o) { s.appendChild(el('option', { value: o[0], text: o[1] })); }); return s; })(), nt = el('input', { type: 'date' });
   var addb = el('button', { class: 'btn gold', text: '+ Tambah langkah', onclick: function () { if (!nl.value.trim()) { toast('Isi nama langkah dulu', true); return; } addb.disabled = true; add('steps', { 'Goal': gk, 'Langkah': nl.value.trim(), 'PIC': np.value.trim(), 'Tenggat': nt.value, 'Status': 'Belum mulai' }, 'Langkah ditambahkan ✓'); } });
-  sc.appendChild(el('div', { style: 'display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:14px', class: 'addstep' }, [nl, np, nt])); sc.appendChild(el('div', { style: 'margin-top:10px' }, [addb]));
+  if (gok) { sc.appendChild(el('div', { style: 'display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:14px', class: 'addstep' }, [nl, np, nt])); sc.appendChild(el('div', { style: 'margin-top:10px' }, [addb])); }
+  else sc.appendChild(el('div', { class: 'lockinfo', text: '🔒 Langkah baru hanya bisa ditambah PIC goal ini dan admin.' }));
   g.appendChild(sc);
   // program pendukung
   var pc = el('div', { class: 'card s5' }, [el('h3', { text: 'Program pendukung' }), el('p', { class: 'hint', text: sup.length ? 'Program 2027 berlabel "' + gk + '".' : 'Belum ada program 2027 yang mendukung goal ini. Tambahkan lewat tab Renstra & Renja atau beri label di tab Program 2027.' })]);
@@ -467,7 +475,7 @@ function vKpiDivisi(app) {
         v(x, 'Catatan') ? el('div', { class: 'red', style: 'font-size:12px;margin-top:6px', text: d(x, 'Catatan') }) : null
       ]));
     });
-    wrap.appendChild(c);
+    wrap.appendChild(lockIf(c, canDiv(dv), 'Hanya divisi ' + dv + ' dan admin yang bisa mengisi.'));
   });
   var mk = divScore('Marketing');
   wrap.appendChild(el('div', { class: 'card pc' }, [el('div', { class: 'head' }, [el('span', { class: 'tag', text: 'Marketing' }), el('span', { class: 'pill ' + (mk.score === null ? 's-wait' : mk.score >= 80 ? 's-ok' : 's-bad'), text: mk.score === null ? 'Belum diisi' : mk.score.toFixed(0) + '%' })]),
@@ -552,7 +560,8 @@ function vEfisiensi(app) {
   divs.forEach(function (x) { var st = effStats(x);
     pick.appendChild(el('button', { class: x === EFF_DIV ? 'on' : '', onclick: function () { EFF_DIV = x; render(); } }, [el('b', { text: x }), el('div', { class: 'track' + (st.pct >= 100 ? '' : ' gold') }, [el('i', { style: 'width:' + st.pct + '%' })]), el('small', { class: 'muted', text: 'Terisi ' + st.pct + '%' })])); });
   app.appendChild(pick);
-  var st = effStats(EFF_DIV);
+  if (!F.effInit) { F.effInit = 1; if (!isAdmin()) { var mine = divs.filter(function (x) { return myDivisi().indexOf(x) >= 0; })[0]; if (mine) EFF_DIV = mine; } }
+  var st = effStats(EFF_DIV), effOk = canDiv(EFF_DIV), effMsg = 'Hanya divisi ' + EFF_DIV + ' dan admin yang bisa mengisi kuesioner ini.';
   effSummary(app, st);
   // A. pekerjaan
   var ca = el('div', { class: 'card', style: 'margin-bottom:16px' }, [el('h3', { text: 'A. Pekerjaan yang paling menyita waktu · ' + EFF_DIV + ' (' + st.jobs.filter(function (x) { return v(x, 'Pekerjaan'); }).length + ')' }), el('p', { class: 'hint', text: identLine(st.ident) + 'Urut dari yang paling lama. Jam per minggu = frekuensi × waktu sekali kerja.' })]);
@@ -563,21 +572,21 @@ function vEfisiensi(app) {
       el('td', null, [plainInput('effJob', x, 'Waktu sekali kerja', 'text', 'mis. 2 jam')]), el('td', { style: 'width:90px' }, [plainInput('effJob', x, 'Jam per minggu', 'number', '0')]),
       el('td', null, [plainInput('effJob', x, 'Kenapa lama', 'text')]), el('td', null, [plainInput('effJob', x, 'Usulan', 'text')]), el('td', null, [plainInput('effJob', x, 'Tindak lanjut', 'text', 'Hasil pembahasan')])]));
   });
-  tbl.appendChild(tb); ca.appendChild(el('div', { style: 'overflow-x:auto' }, [tbl])); app.appendChild(ca);
+  tbl.appendChild(tb); ca.appendChild(el('div', { style: 'overflow-x:auto' }, [tbl])); app.appendChild(lockIf(ca, effOk, effMsg));
   // B, D, E, F
   var sections = {}; st.ans.forEach(function (x) { var b = d(x, 'Bagian'); (sections[b] = sections[b] || []).push(x); });
   var g = el('div', { class: 'g' });
   var SPAN = { B: 's7', D: 's5', E: 's6', F: 's6' };
   function qCard(b) { var c = el('div', { class: 'card ' + (SPAN[b.charAt(0)] || 's6') }, [el('h3', { text: b })]);
     sections[b].forEach(function (x) { c.appendChild(el('div', { class: 'qa' }, [el('div', { class: 'q', text: d(x, 'Pertanyaan') }), textInput('effAns', x, 'Jawaban', '', true, null, 'Jawaban…')])); });
-    g.appendChild(c); }
+    g.appendChild(lockIf(c, effOk, effMsg)); }
   var keys = Object.keys(sections).sort();
   keys.filter(function (b) { return /^[BD]/.test(b); }).forEach(qCard);
   // C. hambatan
   var cc = el('div', { class: 'card s12' }, [el('h3', { text: 'C. Hambatan dengan divisi lain' }), el('p', { class: 'hint', text: 'Apa yang dibutuhkan dari divisi atau cabang lain, masalah yang sering terjadi, dan usulan aturannya.' })]);
   var t2 = el('table', { class: 'jobt' }); t2.appendChild(el('thead', null, [el('tr', null, ['Divisi / cabang terkait', 'Yang dibutuhkan', 'Masalah', 'Usulan aturan'].map(function (t) { return el('th', { text: t }); }))]));
   var tb2 = el('tbody'); st.bl.forEach(function (x) { tb2.appendChild(el('tr', null, ['Divisi atau cabang terkait', 'Yang dibutuhkan', 'Masalah', 'Usulan aturan'].map(function (hh) { return el('td', null, [plainInput('effBlock', x, hh, 'text')]); }))); });
-  t2.appendChild(tb2); cc.appendChild(t2); g.appendChild(cc);
+  t2.appendChild(tb2); cc.appendChild(t2); g.appendChild(lockIf(cc, effOk, effMsg));
   keys.filter(function (b) { return /^[EF]/.test(b); }).forEach(qCard);
   app.appendChild(g);
 }
