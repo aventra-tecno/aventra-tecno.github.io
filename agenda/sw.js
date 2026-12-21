@@ -1,5 +1,5 @@
 // Aventra Agenda · service worker (network-first supaya update langsung terpakai)
-const VERSION = 'agenda-v1.3.0';
+const VERSION = 'agenda-v1.3.1';
 const SHELL = ['./', 'index.html', 'css/raker.css', 'css/agenda.css', 'js/schedule.js', 'js/app.js', 'js/raker.js', 'js/pengingat.js', 'js/anggota.js', 'img/icon-192.png', 'img/logo-light.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {

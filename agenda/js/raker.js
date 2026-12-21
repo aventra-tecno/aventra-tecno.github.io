@@ -697,7 +697,8 @@ function kpiCard(r, onChange) {
     admin ? textInput('kpi', r, 'Indikator', 'Indikator') : el('div', { class: 'title', text: d(r, 'Indikator') }),
     admin ? el('div', { style: 'margin-top:8px' }, [textInput('kpi', r, 'Hasil yang diharapkan', 'Hasil yang diharapkan', true, null, 'Hasil yang diharapkan…')]) : el('div', { class: 'muted', text: d(r, 'Hasil yang diharapkan') }),
     el('div', { class: 'kpibar' }, [el('div', { class: 'track' }, [bar]), pct]),
-    el('div', { class: 'two', style: 'margin-top:12px;align-items:end' }, [el('div', null, [el('span', { class: 'fl', text: 'CAPAIAN (%)' }), capIn]), can ? textInput('kpi', r, 'Target numerik', 'Target numerik') : el('div', null, [el('span', { class: 'fl', text: 'TARGET NUMERIK' }), el('div', { text: d(r, 'Target numerik') || '-' })])]),
+    el('div', { style: 'margin-top:12px;max-width:220px' }, [el('span', { class: 'fl', text: 'CAPAIAN (%)' }), capIn]),
+    el('div', { style: 'margin-top:10px' }, [can ? textInput('kpi', r, 'Target numerik', 'Target numerik', true) : el('div', null, [el('span', { class: 'fl', text: 'TARGET NUMERIK' }), el('div', { text: d(r, 'Target numerik') || '-' })])]),
     can ? el('div', { style: 'margin-top:10px' }, [textInput('kpi', r, 'Catatan', 'Catatan', true)]) : null
   ];
   if (admin) {
