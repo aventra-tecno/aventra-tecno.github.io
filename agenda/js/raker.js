@@ -148,7 +148,7 @@ function vRingkasan(app) {
   D.goals.forEach(function (r) { go.appendChild(barRow(d(r, 'Goals 2027'), (d(r, 'Status') || 'Belum mulai') + ' · ' + num(v(r, 'Progres (%)')) + '%', num(v(r, 'Progres (%)')), true)); });
   g.appendChild(go);
   var kg = kpiGroups();
-  var kc = el('div', { class: 'card s4' }, [el('h3', { text: 'KPI Office' }), el('p', { class: 'hint', text: kg.length ? 'Skor tertimbang KPI ' + (isAdmin() ? 'setiap jabatan.' : 'jabatan Anda.') : 'Belum ada KPI untuk jabatan Anda.' })]);
+  var kc = el('div', { class: 'card s4' }, [el('h3', { text: 'KPI Office' }), el('p', { class: 'hint', text: kg.length ? 'Skor tertimbang KPI setiap jabatan.' : 'Belum ada KPI.' })]);
   kg.forEach(function (x) { kc.appendChild(barRow(x.jab, x.sk.filled ? x.sk.score.toFixed(1) + '%' : 'Belum diisi', Math.min(100, x.sk.score), x.sk.score < 80)); });
   kc.appendChild(el('button', { class: 'btn ghost', style: 'margin-top:8px', text: 'Buka KPI Office →', onclick: function () { TAB = 'kpi'; render(); window.scrollTo(0, 0); } }));
   g.appendChild(kc);
@@ -606,35 +606,60 @@ function kpiGroups() {
 }
 function scoreCls(sk) { return !sk.filled ? 's-wait' : sk.score >= 80 ? 's-ok' : 's-bad'; }
 var KPI_JAB = 'Semua';
+function kpiDivSummary(groups) {
+  // persentase capaian per divisi = rata-rata skor jabatan di divisi itu (yang sudah diisi)
+  var map = {}, order = [];
+  groups.forEach(function (g) { var m = PIC_LIST.filter(function (x) { return (x.jabatan || '').toLowerCase() === g.jab.toLowerCase(); })[0]; var dv = (m && m.divisi && m.divisi[0]) || kpiDivisiOf(g.rows[0]) || '-'; if (!map[dv]) { map[dv] = []; order.push(dv); } map[dv].push(g); });
+  return order.map(function (dv) {
+    var f = map[dv].filter(function (g) { return g.sk.filled; });
+    return { dv: dv, jabs: map[dv], score: f.length ? f.reduce(function (a, g) { return a + g.sk.score; }, 0) / f.length : null };
+  });
+}
 function vKpi(app) {
   var groups = kpiGroups(), admin = isAdmin();
-  if (!groups.length) {
-    app.appendChild(el('div', { class: 'card' }, [el('h3', { text: 'Belum ada KPI untuk Anda' }),
-      el('p', { class: 'muted', text: admin ? 'Tambahkan KPI dan pilih jabatan pemiliknya.' : 'KPI hanya tampil untuk jabatan pemiliknya. Jabatan Anda: ' + (ME.jabatan || 'belum diisi') + '. Minta admin menambahkan KPI untuk jabatan ini' + (ME.jabatan ? '' : ' dan mengisi jabatan Anda di menu Anggota') + '.' })]));
-    if (admin) app.appendChild(kpiAddForm());
-    return;
-  }
-  if (groups.every(function (g) { return g.jab !== KPI_JAB; })) KPI_JAB = 'Semua';
+  var mine = groups.filter(function (g) { return picMatch(g.jab); });
 
-  // ringkasan per jabatan
+  // 1) capaian semua divisi & jabatan — bisa dilihat semua orang
+  app.appendChild(el('div', { class: 'sec-title', style: 'margin-top:0', text: 'Capaian KPI per divisi' }));
   var sum = el('div', { class: 'g kpisum' });
-  function drawSum() { sum.innerHTML = ''; groups.forEach(function (g) { g.sk = kpiScore(g.rows); sumCard(g); }); }
-  function sumCard(g) {
-    var c = el('div', { class: 'card s4 kpij' + (KPI_JAB === g.jab ? ' on' : ''), onclick: function () { KPI_JAB = KPI_JAB === g.jab ? 'Semua' : g.jab; render(); } }, [
-      ring(Math.min(100, g.sk.score), 92, 10, g.sk.score >= 80 ? '#2E7D57' : '#B8924A', '#EEEFF4'),
-      el('div', null, [el('div', { class: 'title', text: g.jab }), g.nama ? el('div', { class: 'muted', text: g.nama }) : null,
-        el('div', { style: 'margin-top:6px' }, [el('span', { class: 'pill ' + scoreCls(g.sk), text: g.sk.filled ? 'Skor ' + g.sk.score.toFixed(1) + '%' : 'Belum diisi' })]),
-        el('div', { class: 'muted', style: 'font-size:12px;margin-top:6px', text: g.sk.filled + '/' + g.sk.total + ' KPI terisi' + (Math.abs(g.sk.bobot - 100) > 0.5 ? ' · total bobot ' + g.sk.bobot + '% (harus 100%)' : '') })])]);
-    sum.appendChild(c);
+  function drawSum() {
+    sum.innerHTML = '';
+    groups.forEach(function (g) { g.sk = kpiScore(g.rows); });
+    if (!groups.length) { sum.appendChild(el('div', { class: 'card s12 muted', text: 'Belum ada KPI yang dibuat.' })); return; }
+    kpiDivSummary(groups).forEach(function (x) {
+      var sc = x.score;
+      var c = el('div', { class: 'card s4 kpidiv' }, [
+        el('div', { class: 'kpidh' }, [ring(Math.min(100, sc || 0), 84, 9, sc !== null && sc >= 80 ? '#2E7D57' : '#B8924A', '#EEEFF4'),
+          el('div', null, [el('span', { class: 'tag', text: 'Divisi' }), el('div', { class: 'title', text: x.dv }),
+            el('span', { class: 'pill ' + (sc === null ? 's-wait' : sc >= 80 ? 's-ok' : 's-bad'), text: sc === null ? 'Belum diisi' : 'Capaian ' + sc.toFixed(1) + '%' })])])]);
+      x.jabs.forEach(function (g) {
+        var me = picMatch(g.jab);
+        var row = barRow(g.jab + (g.nama ? ' — ' + g.nama : '') + (me ? ' (Anda)' : ''), g.sk.filled ? g.sk.score.toFixed(1) + '% · ' + g.sk.filled + '/' + g.sk.total : 'Belum diisi', Math.min(100, g.sk.score), g.sk.score < 80);
+        if (me) row.classList.add('me');
+        if (admin) { row.style.cursor = 'pointer'; row.addEventListener('click', function () { KPI_JAB = g.jab; render(); }); }
+        c.appendChild(row);
+      });
+      sum.appendChild(c);
+    });
   }
   drawSum();
   app.appendChild(sum);
-  if (admin && groups.length > 1) app.appendChild(el('div', { class: 'chips', style: 'margin:14px 0 4px' }, ['Semua'].concat(groups.map(function (g) { return g.jab; })).map(function (j) {
-    return el('button', { class: KPI_JAB === j ? 'on' : '', text: j === 'Semua' ? 'Semua jabatan' : j, onclick: function () { KPI_JAB = j; render(); } }); })));
 
-  groups.filter(function (g) { return KPI_JAB === 'Semua' || g.jab === KPI_JAB; }).forEach(function (g) {
+  // 2) kolom isian: hanya KPI jabatan yang login (admin: semua, bisa difilter)
+  var shown = admin ? groups : mine;
+  if (admin) {
+    if (groups.every(function (g) { return g.jab !== KPI_JAB; })) KPI_JAB = 'Semua';
+    if (groups.length > 1) app.appendChild(el('div', { class: 'chips', style: 'margin:18px 0 0' }, ['Semua'].concat(groups.map(function (g) { return g.jab; })).map(function (j) {
+      return el('button', { class: KPI_JAB === j ? 'on' : '', text: j === 'Semua' ? 'Semua jabatan' : j, onclick: function () { KPI_JAB = j; render(); } }); })));
+    shown = groups.filter(function (g) { return KPI_JAB === 'Semua' || g.jab === KPI_JAB; });
+  }
+  if (!shown.length && !admin) {
+    app.appendChild(el('div', { class: 'card', style: 'margin-top:18px' }, [el('h3', { text: 'Isi KPI saya' }),
+      el('p', { class: 'muted', text: 'Belum ada KPI untuk jabatan Anda (' + (ME.jabatan || 'jabatan belum diisi') + '). Minta admin menambahkan KPI untuk jabatan ini' + (ME.jabatan ? '' : ' dan mengisi jabatan Anda di menu Anggota') + '.' })]));
+  }
+  shown.forEach(function (g) {
     var head = el('div', { class: 'sec-title' });
-    function updHead(again) { if (again) drawSum(); var sk = kpiScore(g.rows); head.textContent = 'KPI ' + g.jab + (g.nama ? ' — ' + g.nama : '') + ' · skor ' + sk.score.toFixed(1) + '%'; }
+    function updHead(again) { if (again) drawSum(); var sk = kpiScore(g.rows); head.textContent = (admin && !picMatch(g.jab) ? 'KPI ' : 'Isi KPI saya — ') + g.jab + (g.nama ? ' (' + g.nama + ')' : '') + ' · skor ' + sk.score.toFixed(1) + '%'; }
     updHead(); app.appendChild(head);
     var wrap = el('div', { class: 'cards' });
     g.rows.forEach(function (r) { wrap.appendChild(kpiCard(r, function () { updHead(true); })); });

@@ -93,3 +93,7 @@ html.no-scroll, html.no-scroll body { overflow: hidden; }
 .mon-title em { font-style: normal; font-weight: 700; font-size: 11px; background: #EEEFF4; color: #555a7a; border-radius: 99px; padding: 2px 9px; letter-spacing: 0; }
 .mon-title.now { color: #B8924A; }
 .mon-title::after { content: ''; flex: 1; height: 1px; background: #E3E5EE; }
+/* v1.2.1: KPI Office ringkasan per divisi */
+.kpidiv .kpidh { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.kpidiv .kpidh .title { font-weight: 700; font-size: 16px; margin: 4px 0 6px; }
+.kpidiv .brow.me b { color: #B8924A; }

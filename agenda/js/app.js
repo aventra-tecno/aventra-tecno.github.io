@@ -1,7 +1,7 @@
 /* Aventra Agenda · inti aplikasi: koneksi Supabase, login, organisasi, simpan data, menu */
 var CFG = null, SB = null, SESSION = null, ORGS = [], ORG = null, ME = null, USER = null;
 var D = null, TAB = 'pengingat', F = { div: 'Semua', goal: 'Semua', p26div: 'Semua' };
-var APP_VERSION = '1.2.0';
+var APP_VERSION = '1.2.1';
 var TABLE_KEYS = ['program', 'goals', 'kpi', 'p26', 'renstra', 'renja', 'kpiDiv', 'steps', 'effJob', 'effBlock', 'effAns'];
 
 var ICON = {
@@ -26,7 +26,7 @@ var SUB = {
   p26: 'Putuskan program 2026 mana yang dilanjutkan, lalu masukkan langsung ke Program 2027.',
   renstra: 'Renstra = rencana 1 tahun. Renja = rencana jangka panjang. Isi target yang disepakati dan tambahkan program atau sasaran baru.',
   goals: 'Enam goals perusahaan 2027: detail, teknis, PIC, waktu, langkah kerja, dan program pendukung setiap goal.',
-  kpi: 'Persentase capaian KPI setiap jabatan. Skor = bobot × capaian; minimal 80% untuk insentif penuh. Setiap jabatan hanya melihat dan mengisi KPI-nya sendiri.',
+  kpi: 'Persentase capaian KPI setiap jabatan. Skor = bobot × capaian; minimal 80% untuk insentif penuh. Semua orang bisa melihat capaian setiap divisi; kolom isian hanya untuk KPI jabatan Anda sendiri.',
   anggota: 'Akun per divisi, peran admin, dan riwayat perubahan data.'
 };
 var STATUS = [['Belum mulai', 's-wait'], ['Berjalan', 's-run'], ['Selesai', 's-ok'], ['Tertunda', 's-bad']];
