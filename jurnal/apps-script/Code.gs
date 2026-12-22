@@ -13,7 +13,7 @@
  *    bersama KUNCI yang sama.
  * Kalau kode ini diubah lagi: Terapkan > Kelola deployment > edit (ikon pensil) > Versi: Baru > Terapkan.
  *
- * Foto disimpan di Google Drive (folder "Jurnal Trading - Foto"), bisa dilihat lewat link.
+ * Versi 1.2 (hasil 3 layer). Foto disimpan di Google Drive (folder "Jurnal Trading - Foto"), bisa dilihat lewat link.
  */
 
 const KUNCI = 'ganti-kunci-ini';          // <-- GANTI dengan kata sandimu sendiri
@@ -21,7 +21,8 @@ const SHEET = 'Jurnal';
 const FOLDER = 'Jurnal Trading - Foto';
 const KOLOM = ['No', 'Tanggal', 'Hari', 'Jam', 'Pair', 'Posisi', 'M15', 'M5', 'Konfirmasi',
   'Entry', 'SL', 'TP1', 'TP2', 'TP3', 'Lot', 'Hasil', 'PL', 'RR', 'Catatan',
-  'FotoEntry', 'FotoHasil', 'ID', 'Dibuat', 'Diubah'];
+  'FotoEntry', 'FotoHasil', 'ID', 'Dibuat', 'Diubah',
+  'Hasil1', 'Hasil2', 'Hasil3', 'PipsSL'];          // v1.2: hasil 3 layer + SL dalam pips
 
 function doGet(e) {
   return out({ ok: true, app: 'jurnal-trading', pesan: 'Server jalan. Pakai dari aplikasi.' });
@@ -54,6 +55,8 @@ function sheet() {
     sh = ss.insertSheet(SHEET);
     sh.getRange(1, 1, 1, KOLOM.length).setValues([KOLOM]).setFontWeight('bold').setBackground('#26348B').setFontColor('#FFFFFF');
     sh.setFrozenRows(1);
+  } else if (sh.getLastColumn() < KOLOM.length) {   // sheet lama: tambah kolom baru di kanan
+    sh.getRange(1, 1, 1, KOLOM.length).setValues([KOLOM]).setFontWeight('bold').setBackground('#26348B').setFontColor('#FFFFFF');
   }
   return sh;
 }

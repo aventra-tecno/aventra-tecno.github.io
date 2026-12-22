@@ -59,6 +59,28 @@ const num = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.')); re
 const money = (v) => { const n = num(v); if (n === null) return '-'; return (n > 0 ? '+' : '') + n.toFixed(2); };
 const img = (id, w = 800) => id ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + w : '';
 const resCls = (h) => !h || h === 'Open' ? 'open' : h === 'SL' ? 'sl' : h === 'BE' ? 'be' : h === 'Close' ? 'cl' : 'tp';
+// 3 layer: L1 → TP1, L2 → TP2, L3 → TP3 (lot sama tiap layer)
+const LRES = ['Open', 'TP', 'SL', 'BE', 'Close'];
+const layers = (r) => { const a = [r.Hasil1, r.Hasil2, r.Hasil3]; if (a.some(Boolean)) return a.map((x) => x || 'Open'); return null; };
+function summary(a) {
+  if (a.includes('Open')) return 'Open';
+  for (let i = 2; i >= 0; i--) if (a[i] === 'TP') return 'TP' + (i + 1);
+  if (a.includes('SL')) return 'SL';
+  if (a.includes('Close')) return 'Close';
+  return 'BE';
+}
+const lBadges = (r) => { const a = layers(r); if (!a) return `<span class="bdg ${resCls(r.Hasil)}">${esc(r.Hasil || 'Open')}</span>`;
+  return a.map((x, i) => { const t = x === 'TP' ? 'TP' + (i + 1) : x === 'Close' ? 'CL' : x; return `<span class="bdg ${resCls(x === 'TP' ? 'TP1' : x)}" title="Layer ${i + 1}">${t}</span>`; }).join(''); };
+// ukuran 1 pip: XAU 0.1 (30 pips = 3.0), JPY 0.01, lainnya 0.0001
+const pipOf = (pair) => { const p = String(pair || '').toUpperCase(); return /XAU|GOLD/.test(p) ? 0.1 : /XAG/.test(p) ? 0.01 : /JPY/.test(p) ? 0.01 : /BTC|ETH|US30|NAS|SPX|GER|DJ/.test(p) ? 1 : 0.0001; };
+const contractOf = (pair) => { const p = String(pair || '').toUpperCase(); return /XAU|GOLD/.test(p) ? 100 : /XAG/.test(p) ? 5000 : /BTC|ETH|US30|NAS|SPX|GER|DJ/.test(p) ? 1 : 100000; };
+const decOf = (pip) => pip >= 1 ? 0 : pip >= 0.1 ? 2 : pip >= 0.01 ? 3 : 5;
+function initLayers(r) {
+  const a = layers(r); if (a) return a;
+  const h = r.Hasil || 'Open';
+  if (/^TP\d/.test(h)) { const n = +h.slice(2); return [1, 2, 3].map((i) => i <= n ? 'TP' : 'SL'); }
+  return [h, h, h];
+}
 const isWin = (r) => /^TP/.test(r.Hasil) || (r.Hasil === 'Close' && num(r.PL) > 0);
 const isLoss = (r) => r.Hasil === 'SL' || (r.Hasil === 'Close' && num(r.PL) < 0);
 
@@ -117,7 +139,7 @@ function pageList(el) {
       return `<div class="card tr" data-id="${esc(r.ID)}">
         <div class="th" style="${th ? `background-image:url('${img(th, 200)}')` : ''}">${th ? '' : 'tanpa foto'}</div>
         <div class="bd">
-          <div class="l1"><span class="no">#${esc(r.No)}</span><span class="bdg ${String(r.Posisi).toLowerCase() === 'sell' ? 'sell' : 'buy'}">${esc(r.Posisi || '-')}</span><span class="bdg ${resCls(r.Hasil)}">${esc(r.Hasil || 'Open')}</span></div>
+          <div class="l1"><span class="no">#${esc(r.No)}</span><span class="bdg ${String(r.Posisi).toLowerCase() === 'sell' ? 'sell' : 'buy'}">${esc(r.Posisi || '-')}</span>${lBadges(r)}</div>
           <div class="l2">${esc(r.Hari)}, ${esc(fmtTgl(r.Tanggal))} ${esc(r.Jam || '')} · ${esc(r.Pair)}</div>
           <div class="l2">M15 ${esc(r.M15 || '-')} · M5 ${esc(r.M5 || '-')}</div>
           <div class="l2">${esc(r.Konfirmasi || '')}</div>
@@ -142,12 +164,13 @@ function pageDetail(el, id) {
   el.innerHTML = `
     <div class="dgrid"><div class="dcol">
     <div class="card">
-      <div class="l1 tr" style="cursor:default"><span class="no">#${esc(r.No)}</span>&nbsp;<span class="bdg ${String(r.Posisi).toLowerCase() === 'sell' ? 'sell' : 'buy'}">${esc(r.Posisi)}</span>&nbsp;<span class="bdg ${resCls(r.Hasil)}">${esc(r.Hasil || 'Open')}</span></div>
+      <div class="l1 tr" style="cursor:default"><span class="no">#${esc(r.No)}</span>&nbsp;<span class="bdg ${String(r.Posisi).toLowerCase() === 'sell' ? 'sell' : 'buy'}">${esc(r.Posisi)}</span>&nbsp;${lBadges(r)}</div>
       <h2 style="margin:8px 0 10px">${esc(r.Pair)} · ${esc(r.Hari)}, ${esc(fmtTgl(r.Tanggal))} ${esc(r.Jam || '')}</h2>
       <div class="kv">
         <div><small>Entry</small><b>${esc(r.Entry || '-')}</b></div><div><small>SL</small><b>${esc(r.SL || '-')}</b></div>
         <div><small>TP1</small><b>${esc(r.TP1 || '-')}</b></div><div><small>TP2</small><b>${esc(r.TP2 || '-')}</b></div>
-        <div><small>TP3</small><b>${esc(r.TP3 || '-')}</b></div><div><small>Lot</small><b>${esc(r.Lot || '-')}</b></div>
+        <div><small>TP3</small><b>${esc(r.TP3 || '-')}</b></div><div><small>Lot per layer</small><b>${esc(r.Lot || '-')}${layers(r) ? ' × 3' : ''}</b></div>
+        ${r.PipsSL ? `<div><small>SL</small><b>${esc(r.PipsSL)} pips</b></div><div></div>` : ''}
         <div><small>RR (${tpHit})</small><b>${rr ? '1 : ' + rr.toFixed(2) : '-'}</b></div><div><small>P/L $</small><b class="${num(r.PL) > 0 ? 'pos' : num(r.PL) < 0 ? 'neg' : ''}">${money(r.PL)}</b></div>
         <div class="w"><small>M15</small>${esc(r.M15 || '-')}</div>
         <div class="w"><small>M5</small>${esc(r.M5 || '-')}</div>
@@ -216,20 +239,27 @@ function pageForm(el, id) {
       </div>
       <div class="row">
         <label class="f"><span>Pair</span><input class="i" id="pair" value="${esc(r.Pair || '')}"></label>
-        <label class="f"><span>Lot</span><input class="i num" id="lot" inputmode="decimal" placeholder="ketik / pilih" value="${esc(r.Lot || '')}"></label>
+        <label class="f"><span>Lot per layer</span><input class="i num" id="lot" inputmode="decimal" placeholder="ketik / pilih" value="${esc(r.Lot || '')}"></label>
       </div>
       <div class="chips lots" id="lots">${LOTS.map((v) => `<button type="button" data-v="${v}">${v}</button>`).join('')}</div>
       <label class="f"><span>Posisi</span><div class="seg" id="pos"><button type="button" class="buy ${r.Posisi !== 'SELL' ? 'on' : ''}" data-v="BUY">BUY</button><button type="button" class="sell ${r.Posisi === 'SELL' ? 'on' : ''}" data-v="SELL">SELL</button></div></label>
     </div>
     <div class="card o3">
       <div class="row">
-        <label class="f"><span>Entry</span><input class="i num" id="Entry" inputmode="decimal" value="${esc(r.Entry ?? '')}"></label>
-        <label class="f"><span>SL</span><input class="i num" id="SL" inputmode="decimal" value="${esc(r.SL ?? '')}"></label>
+        <label class="f"><span>Entry</span><input class="i num" id="Entry" inputmode="decimal" placeholder="harga entry" value="${esc(r.Entry ?? '')}"></label>
+        <label class="f"><span>SL (pips)</span><input class="i num" id="pSL" inputmode="decimal" placeholder="mis. 30" value="${esc(r.PipsSL ?? '')}"></label>
       </div>
+      <div class="chips lots" id="pips">${['20', '30', '40', '50', '70', '100'].map((v) => `<button type="button" data-v="${v}">${v}</button>`).join('')}</div>
       <div class="row">
-        <label class="f"><span>TP1</span><input class="i num" id="TP1" inputmode="decimal" value="${esc(r.TP1 ?? '')}"></label>
-        <label class="f"><span>TP2</span><input class="i num" id="TP2" inputmode="decimal" value="${esc(r.TP2 ?? '')}"></label>
-        <label class="f"><span>TP3</span><input class="i num" id="TP3" inputmode="decimal" value="${esc(r.TP3 ?? '')}"></label>
+        <label class="f"><span>TP1 (pips)</span><input class="i num" id="pTP1" inputmode="decimal"></label>
+        <label class="f"><span>TP2 (pips)</span><input class="i num" id="pTP2" inputmode="decimal"></label>
+        <label class="f"><span>TP3 (pips)</span><input class="i num" id="pTP3" inputmode="decimal"></label>
+      </div>
+      <div class="row prices">
+        <label class="f"><span>Harga SL</span><input class="i num" id="SL" inputmode="decimal" value="${esc(r.SL ?? '')}"></label>
+        <label class="f"><span>Harga TP1</span><input class="i num" id="TP1" inputmode="decimal" value="${esc(r.TP1 ?? '')}"></label>
+        <label class="f"><span>Harga TP2</span><input class="i num" id="TP2" inputmode="decimal" value="${esc(r.TP2 ?? '')}"></label>
+        <label class="f"><span>Harga TP3</span><input class="i num" id="TP3" inputmode="decimal" value="${esc(r.TP3 ?? '')}"></label>
       </div>
       <div class="muted" id="rr"></div>
     </div>
@@ -240,18 +270,21 @@ function pageForm(el, id) {
       ${chipBox('M5', 'M5')}
       ${chipBox('Konfirmasi', 'Konfirmasi')}
     </div>
-    <div class="card o5">
-      <label class="f"><span>Hasil</span><div class="chips res" id="hasil">${HASIL.map((h) => `<button type="button" data-v="${h}" class="${(r.Hasil || 'Open') === h ? 'on' : ''}">${h}</button>`).join('')}</div></label>
-      <div class="row">
-        <label class="f"><span>Profit / loss ($)</span><input class="i num" id="PL" inputmode="decimal" placeholder="12.5 atau -8" value="${esc(r.PL ?? '')}"></label>
-      </div>
-      <label class="f"><span>Catatan</span><textarea class="i" id="cat">${esc(r.Catatan || '')}</textarea></label>
-    </div>
     </div>
     <div class="col">
     <div class="card o4 shots">
       ${shotBox('FotoEntry', 'Gambar saat buka posisi')}
       ${shotBox('FotoHasil', 'Gambar hasil')}
+    </div>
+    <div class="card o5">
+      <label class="f" style="margin-bottom:6px"><span>Hasil per layer</span></label>
+      ${[1, 2, 3].map((i) => { const cur = initLayers(r)[i - 1];
+        return `<div class="lay"><b>L${i}<small>TP${i}</small></b><div class="chips res" data-layer="${i}">${LRES.map((h) => `<button type="button" data-v="${h === 'TP' ? 'TP' : h}" class="${h === 'TP' ? 'tpb' : ''} ${cur === h ? 'on' : ''}">${h === 'TP' ? 'TP' + i : h}</button>`).join('')}</div></div>`; }).join('')}
+      <div class="row">
+        <label class="f"><span>Profit / loss total ($)</span><input class="i num" id="PL" inputmode="decimal" placeholder="12.5 atau -8" value="${esc(r.PL ?? '')}"></label>
+      </div>
+      <div class="muted" id="plh" style="margin:-6px 0 10px"></div>
+      <label class="f"><span>Catatan</span><textarea class="i" id="cat">${esc(r.Catatan || '')}</textarea></label>
     </div>
     <button class="btn green o6" id="save"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>Simpan</button>
     </div>
@@ -268,15 +301,60 @@ function pageForm(el, id) {
   el.querySelectorAll('#pos button').forEach((b) => b.onclick = () => { el.querySelectorAll('#pos button').forEach((x) => x.classList.toggle('on', x === b)); });
   // chips pilihan (boleh lebih dari satu)
   el.querySelectorAll('.chips[data-k] button').forEach((b) => b.onclick = () => b.classList.toggle('on'));
-  // hasil (satu)
-  el.querySelectorAll('#hasil button').forEach((b) => b.onclick = () => { el.querySelectorAll('#hasil button').forEach((x) => x.classList.toggle('on', x === b)); });
-  // RR rencana
-  const rrDraw = () => {
-    const t = { Entry: $('#Entry', el).value, SL: $('#SL', el).value, TP1: $('#TP1', el).value, TP2: $('#TP2', el).value, TP3: $('#TP3', el).value };
-    const p = ['TP1', 'TP2', 'TP3'].map((k) => { const v = rrOf(t, k); return v ? k + ' 1:' + v.toFixed(2) : ''; }).filter(Boolean);
-    $('#rr', el).textContent = p.length ? 'RR  ' + p.join('   ') : '';
+  // hasil per layer
+  const layVals = () => [1, 2, 3].map((i) => (el.querySelector(`[data-layer="${i}"] button.on`) || {}).dataset?.v || 'Open');
+  el.querySelectorAll('[data-layer] button').forEach((b) => b.onclick = () => { b.parentNode.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); plCalc(); });
+  // pips <-> harga. BUY: SL di bawah, TP di atas. SELL kebalikannya.
+  const F = (id) => $('#' + id, el);
+  const dirOf = () => el.querySelector('#pos button.on').dataset.v === 'SELL' ? -1 : 1;
+  const pip = () => pipOf(F('pair').value);
+  const fx = (v) => (+v.toFixed(decOf(pip()))).toString();
+  const fromPrice = () => {            // isi pips dari harga yang sudah ada (mode ubah)
+    const e = num(F('Entry').value); if (e === null) return;
+    const ps = num(F('SL').value); if (ps !== null && !F('pSL').value) F('pSL').value = fx(Math.abs(e - ps) / pip()).replace(/\.0+$/, '');
+    ['TP1', 'TP2', 'TP3'].forEach((k) => { const t = num(F(k).value); if (t !== null) F('p' + k).value = (+(Math.abs(t - e) / pip()).toFixed(1)).toString(); });
   };
-  ['Entry', 'SL', 'TP1', 'TP2', 'TP3'].forEach((k) => $('#' + k, el).oninput = rrDraw); rrDraw();
+  const calc = (only) => {
+    const e = num(F('Entry').value), d = dirOf(), pp = pip(); if (e === null) return rrDraw();
+    const sl = num(F('pSL').value);
+    if (sl !== null && (!only || only === 'SL')) F('SL').value = fx(e - d * sl * pp);
+    ['TP1', 'TP2', 'TP3'].forEach((k) => { const t = num(F('p' + k).value); if (t !== null && (!only || only === k)) F(k).value = fx(e + d * t * pp); });
+    rrDraw(); plCalc();
+  };
+  // SL pips diisi → TP1/2/3 otomatis 1x, 2x, 3x (masih bisa diubah)
+  const setSlPips = (v) => { F('pSL').value = v; const n = num(v); if (n !== null) [1, 2, 3].forEach((m) => F('pTP' + m).value = (+(n * m).toFixed(1)).toString()); pipMark(); calc(); };
+  const pipMark = () => { const v = num(F('pSL').value); el.querySelectorAll('#pips button').forEach((b) => b.classList.toggle('on', v !== null && num(b.dataset.v) === v)); };
+  el.querySelectorAll('#pips button').forEach((b) => b.onclick = () => setSlPips(b.dataset.v));
+  F('pSL').oninput = () => setSlPips(F('pSL').value);
+  ['TP1', 'TP2', 'TP3'].forEach((k) => F('p' + k).oninput = () => calc(k));
+  F('Entry').oninput = () => calc();
+  F('pair').oninput = () => calc();
+  el.querySelectorAll('#pos button').forEach((b) => b.addEventListener('click', () => calc()));
+  // harga diubah manual → pips ikut menyesuaikan
+  ['SL', 'TP1', 'TP2', 'TP3'].forEach((k) => F(k).oninput = () => { const e = num(F('Entry').value), t = num(F(k).value); if (e !== null && t !== null) F(k === 'SL' ? 'pSL' : 'p' + k).value = (+(Math.abs(t - e) / pip()).toFixed(1)).toString(); pipMark(); rrDraw(); plCalc(); });
+  const rrDraw = () => {
+    const t = { Entry: F('Entry').value, SL: F('SL').value, TP1: F('TP1').value, TP2: F('TP2').value, TP3: F('TP3').value };
+    const p = ['TP1', 'TP2', 'TP3'].map((k) => { const v = rrOf(t, k); return v ? k + ' 1:' + v.toFixed(2) : ''; }).filter(Boolean);
+    $('#rr', el).textContent = (p.length ? 'RR  ' + p.join('   ') : '') + '   · 1 pip = ' + pip();
+  };
+  // perkiraan P/L dari 3 layer (tanpa komisi & swap)
+  let plAuto = !F('PL').value;
+  F('PL').addEventListener('input', () => { plAuto = !F('PL').value; });
+  const plCalc = () => {
+    const e = num(F('Entry').value), lot = num(F('lot').value), d = dirOf(), cs = contractOf(F('pair').value);
+    const a = layVals(); let tot = 0, ok = e !== null && lot !== null && !a.includes('Open');
+    a.forEach((x, i) => {
+      if (!ok) return;
+      const ex = x === 'TP' ? num(F('TP' + (i + 1)).value) : x === 'SL' ? num(F('SL').value) : x === 'BE' ? e : null;
+      if (ex === null) { ok = false; return; }
+      tot += (ex - e) * d * lot * cs;
+    });
+    $('#plh', el).textContent = ok ? 'Perkiraan 3 layer: ' + money(tot) + ' (tanpa komisi)' : '';
+    if (ok && plAuto) F('PL').value = tot.toFixed(2);
+  };
+  F('lot').addEventListener('input', plCalc);
+  el.querySelectorAll('#lots button').forEach((b) => b.addEventListener('click', plCalc));
+  fromPrice(); pipMark(); rrDraw(); plCalc();
 
   // foto
   // data = foto baru (base64), null = hapus foto, undefined = tampilkan yang tersimpan
@@ -320,8 +398,8 @@ function pageForm(el, id) {
         Pair: $('#pair', el).value.trim().toUpperCase(), Lot: $('#lot', el).value.trim(),
         Posisi: el.querySelector('#pos button.on').dataset.v,
         M15: val('M15'), M5: val('M5'), Konfirmasi: val('Konfirmasi'),
-        Entry: $('#Entry', el).value.trim(), SL: $('#SL', el).value.trim(), TP1: $('#TP1', el).value.trim(), TP2: $('#TP2', el).value.trim(), TP3: $('#TP3', el).value.trim(),
-        Hasil: el.querySelector('#hasil button.on').dataset.v, PL: $('#PL', el).value.trim(), Catatan: $('#cat', el).value
+        PipsSL: $('#pSL', el).value.trim(), Entry: $('#Entry', el).value.trim(), SL: $('#SL', el).value.trim(), TP1: $('#TP1', el).value.trim(), TP2: $('#TP2', el).value.trim(), TP3: $('#TP3', el).value.trim(),
+        Hasil1: layVals()[0], Hasil2: layVals()[1], Hasil3: layVals()[2], Hasil: summary(layVals()), PL: $('#PL', el).value.trim(), Catatan: $('#cat', el).value
       };
       const hitTp = /^TP/.test(d.Hasil) ? d.Hasil : 'TP1';
       const rr = rrOf(d, hitTp); d.RR = rr ? rr.toFixed(2) : '';
@@ -378,6 +456,9 @@ function pageStats(el) {
     <div class="sum"><div><small>Trade selesai</small><b>${done.length}</b></div><div><small>Win rate</small><b>${w + l ? Math.round(w / (w + l) * 100) : 0}%</b></div><div><small>P/L $</small><b>${money(pl)}</b></div></div>
     <div class="card"><h3>Hasil</h3><div class="chips">${hasil.map(([h, n]) => `<span class="bdg ${resCls(h)}" style="font-size:13px;padding:5px 10px">${h}: ${n}</span>`).join('') || '<span class="muted">Belum ada trade selesai</span>'}</div></div>
     <div class="sgrid">
+    ${(() => { const L = ROWS.filter((r) => layers(r) && !layers(r).includes('Open')); if (!L.length) return '';
+      return `<div class="card"><h3>Per layer</h3><div class="bars">${[0, 1, 2].map((i) => { const tp = L.filter((r) => layers(r)[i] === 'TP').length, sl = L.filter((r) => layers(r)[i] === 'SL').length, wr = tp + sl ? Math.round(tp / (tp + sl) * 100) : 0;
+        return `<div class="b"><div class="t"><span>Layer ${i + 1} → TP${i + 1} <span class="muted">(${L.length})</span></span><span>${wr}% kena TP</span></div><div class="g"><i style="width:${wr}%"></i></div></div>`; }).join('')}</div></div>`; })()}
     ${bars('Per posisi', group((r) => [r.Posisi]))}
     ${bars('Per konfirmasi', group((r) => splitV(r.Konfirmasi)))}
     ${bars('Per kondisi M15', group((r) => splitV(r.M15)))}

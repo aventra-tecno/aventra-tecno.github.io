@@ -1,5 +1,5 @@
 // Jurnal Trading — service worker (naikkan VERSION setiap update)
-const VERSION = 'v1.1.0';
+const VERSION = 'v1.2.0';
 const CACHE = 'jurnal-trading-' + VERSION;
 const SHELL = ['./', 'index.html', 'manifest.json', 'css/app.css', 'js/app.js', 'js/config.js', 'assets/icon-192.png', 'assets/icon-512.png'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
