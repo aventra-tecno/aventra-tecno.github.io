@@ -14,3 +14,8 @@ Prototipe sistem order & produksi konveksi (Indokonveksi). Satu file HTML tanpa 
 
 ## MC Surabaya (`/mcsby/`)
 Jadwal order mesin cuci KlinKlin Surabaya (PWA) + invoice PDF per order. Data di Google Sheets lewat Apps Script (`API_URL` di `mcsby/index.html`). Pindahan dari klinklin.online/jadwal/mcsby/.
+
+## Mahyra Relaksia ERP (`/mahyra/`)
+Portal Office (`/mahyra/office`), Portal Terapis (`/mahyra/terapis`), Leads Manager (`/mahyra/leads.html`), Kalkulator Gaji (`/mahyra/kalkulator`).
+Database: Supabase Mahyra (anon/publishable key saja di HTML). Service worker `mahyra/sw.js` cakupannya hanya `/mahyra/`.
+Pindahan dari mahyrarelaksia.com (landing page tetap di sana). Skrip SQL & Edge Function tidak ditaruh di repo publik ini.
