@@ -19,3 +19,9 @@ Jadwal order mesin cuci KlinKlin Surabaya (PWA) + invoice PDF per order. Data di
 Portal Office (`/mahyra/office`), Portal Terapis (`/mahyra/terapis`), Leads Manager (`/mahyra/leads.html`), Kalkulator Gaji (`/mahyra/kalkulator`).
 Database: Supabase Mahyra (anon/publishable key saja di HTML). Service worker `mahyra/sw.js` cakupannya hanya `/mahyra/`.
 Pindahan dari mahyrarelaksia.com (landing page tetap di sana). Skrip SQL & Edge Function tidak ditaruh di repo publik ini.
+
+## Aventra Keuangan (`/keuangan/`)
+Finance & admin untuk semua bisnis: cek bukti transfer, approve, omzet per bisnis dan total, serta order manual.
+Login memakai akun Mahyra Office (Supabase Mahyra). Sumber order: ERP Mahyra, aplikasi MC Surabaya (Apps Script), dan order manual (`keu_manual`).
+Alamat & kunci Apps Script diambil dari database setelah login. Skrip SQL (`60_keuangan_semua_bisnis.sql`) tidak ditaruh di repo publik ini.
+Setiap update: naikkan versi di `sw.js` (CACHE + SHELL) dan `?v=` di `index.html`.
