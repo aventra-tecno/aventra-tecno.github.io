@@ -154,7 +154,7 @@ export function openPelanggan(lead, onDone) {
     <form id="pel" class="form">
       <label>Nama pelanggan<input name="nama" value="${esc(lead.nama || '')}" placeholder="mis. Bu Rina Rungkut" maxlength="80"></label>
       <label>Nomor WhatsApp<input name="phone" inputmode="tel" value="${lead.phone ? '0' + esc(String(lead.phone).replace(/^62/, '')) : ''}" placeholder="0812xxxx"></label>
-      <p class="muted small">Nama yang diubah di sini tidak akan ditimpa otomatis oleh gateway atau ekstensi. Nomor yang sudah terisi juga tidak ditimpa.</p>
+      <p class="muted small">Nama yang diubah di sini tidak akan ditimpa otomatis oleh gateway. Nomor yang sudah terisi juga tidak ditimpa.</p>
       <button class="btn primary block">Simpan</button>
     </form>`);
   const f = m.el.querySelector('#pel');

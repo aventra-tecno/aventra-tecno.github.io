@@ -37,7 +37,6 @@ const real = {
     const r = must(await c.from('members').select('*').eq('tenant_id', tid).eq('user_id', uid).maybeSingle());
     return { role: r?.role ?? 'cs', nama: r?.nama ?? null, jabatan: r?.jabatan ?? null, menus: r?.menus ?? null, wa_ids: r?.wa_ids ?? null };
   },
-  async extStatus(tid) { const c = await client(); return must(await c.rpc('ext_status', { p_tenant: tid })); },
   // ----- WhatsApp Gateway (scan QR) -----
   async waSessions(tid) { const c = await client(); return must(await c.from('wa_sessions').select('*').eq('tenant_id', tid).order('created_at')); },
   async addWaSession(tid, label, waNumberId = null) { const c = await client(); return must(await c.from('wa_sessions').insert({ tenant_id: tid, label, wa_number_id: waNumberId }).select('*').single()); },
@@ -250,6 +249,7 @@ const real = {
     if (patch.stage) this.sendLead(id).catch(() => {});
   },
   // chat berkode 7 hari terakhir yang event Lead-nya belum terkirim (untuk kirim susulan)
+  async cekKesehatan(tid) { const c = await client(); return must(await c.rpc('cek_kesehatan', { p_tenant: tid })); },
   async pendingLeads(tid, min = 'A') {
     const c = await client(); const sejak = new Date(Date.now() - 7 * 864e5 + 3600e3).toISOString();
     return must(await c.from('leads').select('id, created_at').eq('tenant_id', tid).not('click_id', 'is', null)
@@ -627,6 +627,7 @@ const demo = {
     await wait();
     const S = D.sa;
     switch (fn) {
+      case 'sa_cek_kesehatan': { const d = await this.cekKesehatan(); return [d, { ...d, id: 'b2', bisnis: 'Klinhome (contoh)', nomor: [d.nomor[0]], meta: { ...d.meta, mode_tes: 'TEST123', event_gagal_7h: 0, lead_tertahan: 0 } }]; }
       case 'sa_sesi_wa': { const j = (h) => new Date(Date.now() - h * 3600e3).toISOString(); return [
         { bisnis: 'klinklin jatim', nomor: 'GIANYAR', status: 'terhubung', last_seen: j(0), pesan_at: j(0.1), chat_tercatat: 412 },
         { bisnis: 'klinklin jatim', nomor: 'SURABAYA', status: 'terhubung', last_seen: j(0), pesan_at: j(49), chat_tercatat: 980 },
@@ -736,7 +737,6 @@ const demo = {
   async cmdWaSession(id, p) { const s = D.wa_sessions.find((x) => x.id === id); if (p === 'logout') Object.assign(s, { status: 'keluar', phone: null }); else Object.assign(s, { status: 'qr', qr: DEMO_QR, _t: Date.now() }); },
   async delWaSession(id) { D.wa_sessions = D.wa_sessions.filter((x) => x.id !== id); },
   async gatewayStatus() { return { versi: '1.5.0', bot: 'aventra_notif_bot', last_seen: new Date(Date.now() - 12e3).toISOString() }; },
-  async extStatus() { return { plan: 'free', plan_until: null, kuota: 100, terpakai: 37, prefix: 'MR' }; },
   async members() { return wait(D.team.slice()); },
   async beliPaket(b) { await wait(); return b.aksi === 'beli' ? { ok: true, link: '#', kode: 'DEMO1234567890' } : { ok: true, status: 'lunas', email: 'pembeli@contoh.id', bisnis: 'Kilau Clean', paket: 'Growth 1 tahun' }; },
   async klaimPembayaran() { return null; },
@@ -764,6 +764,17 @@ const demo = {
   async leadByClick(cid) { return D.leads.find((l) => l.click_id === cid) ?? null; },
   async createLead(row) { const l = { id: 'l' + Date.now(), stage: 'A', sumber: 'manual', created_at: new Date().toISOString(), ...row }; D.leads.push(l); return l; },
   async updateLead(id, p) { Object.assign(D.leads.find((l) => l.id === id), p); },
+  async cekKesehatan() {
+    const j = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+    const N = (label, o) => ({ id: label, label, aktif: true, status: 'terhubung', last_seen: j(0), pesan_at: j(0.2), masuk_24j: 40, cs_24j: 38, closing_7h: 9, masuk_7h: 260, ...o });
+    return { bisnis: 'Mahyra Relaksia (contoh)', dicek_at: new Date().toISOString(), langganan: { plan: 'pro', sampai: j(-24 * 20) },
+      meta: { pixel_id: '123456789012345', token: true, mode_tes: null, lead_event: true, lead_tahap: 'C', event_ok_7h: 64, event_gagal_7h: 2, event_terakhir: j(1),
+        gagal_terakhir: { at: j(30), event: 'Purchase', pesan: 'Invalid parameter: event_time terlalu lama (lebih dari 7 hari)' }, lead_tertahan: 3, purchase_tertahan: 0,
+        ads_akun: '1234567890', ads_token: true, sync_at: j(0.3), sync_info: null },
+      landing: { klik_7h: 118, klik_terakhir: j(0.5) }, format_order: { ada: true }, telegram: 1,
+      nomor: [N('SBY'), N('MLG', { pesan_at: j(26), masuk_24j: 0, cs_24j: 0, masuk_7h: 140, closing_7h: 4 }), N('KDR', { masuk_24j: 22, cs_24j: 0 }),
+        N('BALI', { status: 'keluar', info: 'Perangkat dikeluarkan dari WhatsApp. Klik Scan ulang untuk menyambung lagi.' })] };
+  },
   async pendingLeads() { return D.leads.filter((l) => l.click_id && !l.lead_sent_at && Date.now() - Date.parse(l.created_at) < 6.9 * 864e5).map((l) => ({ id: l.id, created_at: l.created_at })); },
   async cekLp(t, url) {
     await new Promise((r) => setTimeout(r, 900));

@@ -13,7 +13,7 @@ const TABS = { bisnis: 'Bisnis', wa: 'WhatsApp', meta: 'Meta & Pixel', pasang: '
 const ALIAS = { notif: 'bisnis', wagw: 'wa', ext: 'wa', pixel: 'meta', tes: 'pasang', api: 'pasang' };
 const BAGIAN = {
   bisnis: [['bisnis', 'Profil bisnis', () => bisnis], ['notif', 'Notifikasi', () => notifTab]],
-  wa: [['wa', '', () => wa], ['ext', 'Ekstensi WhatsApp Web (cadangan)', () => extTab]],
+  wa: [['wa', '', () => wa]],
   meta: [['pixel', 'Pixel & Conversions API', () => pixel], ['meta', 'Data iklan Meta Ads', () => metaAds]],
   pasang: [['pasang', 'Pasang di landing page', () => pasang], ['tes', 'Tes pemasangan', () => tes], ['api', 'API untuk ERP', () => apiTab, (st) => st.superadmin || !st.fitur || st.fitur.api]],
   pantau: [['pantau', '', () => pantauTab]],
@@ -430,44 +430,6 @@ async function apiTab(el, { state }) {
     if (!confirm('Cabut kunci ini? ERP yang memakainya berhenti bisa mengirim.')) return;
     await api.revokeKey(b.closest('tr').dataset.id); apiTab(el, { state });
   };
-}
-
-// ---------------------------------------------------------------- Ekstensi WhatsApp (v1.11.0)
-const EXT_ZIP = 'ext/aventra-leads-wa.zip';
-async function extTab(el, { state }) {
-  el.innerHTML = '<div class="loading">Memuat…</div>';
-  let st;
-  try { st = await api.extStatus(state.tenant.id); } catch (e) { el.innerHTML = `<div class="note bad"><div>${esc(e.message)}. Jalankan update-1.11.sql dulu.</div></div>`; return; }
-  const pro = st.plan === 'pro';
-  const nama = state.fitur?.nama || 'Aktif';
-  el.innerHTML = `<div class="grid2 g-top">
-    <div class="stack">
-      <div class="card ext-plan ${pro ? 'pro' : ''}">
-        <div class="ext-plan-top"><div><small>Paket bisnis ini</small><b>${pro ? esc(nama) : 'Belum berlangganan'}</b></div></div>
-        <p class="muted">${pro ? `Catat otomatis tanpa batas${st.plan_until ? ` · aktif sampai <b>${new Date(st.plan_until).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</b>` : ''}.` : 'Aktif setelah berlangganan.'}</p>
-      </div>
-      <div class="card">
-        <h3>Yang bisa dilakukan ekstensi</h3>
-        <ul class="cek-list">
-          <li>Mengenali kode promo di WhatsApp Web</li>
-          <li>Mencatat chat berkode ke Leads otomatis</li>
-          <li>Panel di samping chat: ubah tahap & alasan</li>
-          <li>Tandai Lunas + nilai → Purchase ke Meta</li>
-        </ul>
-      </div>
-    </div>
-    <div class="card help">
-      <h3>Cara pasang di Chrome laptop CS</h3>
-      <ol>
-        <li><a class="btn sm primary" href="${EXT_ZIP}" download>Unduh ekstensi</a> lalu <b>ekstrak</b> zip-nya ke satu folder.</li>
-        <li>Buka <code>chrome://extensions</code>, nyalakan <b>Developer mode</b> (kanan atas).</li>
-        <li>Klik <b>Load unpacked</b> → pilih folder hasil ekstrak.</li>
-        <li>Klik ikon <b>Aventra Leads</b> di toolbar → masuk dengan akun Aventra → pilih bisnis.</li>
-        <li>Buka <b>web.whatsapp.com</b> di Chrome yang sama dan biarkan tabnya terbuka. CS boleh tetap membalas dari HP.</li>
-      </ol>
-      <p class="muted small">Ekstensi adalah cadangan bila nomor belum disambungkan lewat Scan QR.</p>
-    </div>
-  </div>`;
 }
 
 // ---------------------------------------------------------------- Nomor WA + Scan QR (v1.16.0: tab digabung)

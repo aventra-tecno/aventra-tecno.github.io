@@ -24,12 +24,6 @@ export const TUTORIAL = {
     { sel: '#bag-wa .wa-card .badge', teks: 'Tunggu status <b>Tersambung</b>. Mulai saat itu semua chat masuk ke <b>Inbox WA</b> dan ditandai otomatis. CS tetap membalas dari HP seperti biasa.' },
     { sel: '#bag-wa #simpan', teks: 'Atur berapa lama isi chat disimpan (mis. 60 hari). Data closing & laporan tetap tersimpan walau isi chat terhapus.' },
   ] },
-  ext: { judul: 'Ekstensi WhatsApp Web', langkah: [
-    { sel: '@Cara pasang di Chrome', teks: 'Tekan <b>Unduh ekstensi</b>, lalu <b>ekstrak</b> file zip-nya ke satu folder di laptop CS.' },
-    { img: 'ilu-chrome-ext', teks: 'Di Chrome buka alamat <b>chrome://extensions</b>, nyalakan <b>Mode pengembang (Developer mode)</b> di kanan atas.' },
-    { img: 'ilu-chrome-load', teks: 'Tekan <b>Muat ekstensi yang belum dibuka (Load unpacked)</b> dan pilih folder hasil ekstrak tadi.' },
-    { img: 'ilu-ext-popup', teks: 'Klik ikon Aventra Leads di toolbar, masuk dengan akun Aventra, pilih bisnis. Buka <b>web.whatsapp.com</b> dan biarkan tabnya terbuka.' },
-  ] },
   pixel: { judul: 'Pixel & Conversions API', langkah: [
     { img: 'ilu-em-dataset', teks: 'Buka <b>business.facebook.com/events_manager2</b> › <b>Sumber data (Data sources)</b> › pilih Pixel Anda. Salin <b>Dataset ID</b> (15–16 angka) yang tertulis di bawah nama Pixel.' },
     { sel: '#bag-pixel [name=pixel_id]', teks: 'Tempel angkanya di <b>Pixel ID (dataset)</b>.' },

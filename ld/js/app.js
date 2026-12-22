@@ -23,6 +23,7 @@ const PAGES = [
   { id: 'datachat', label: 'Data Chat', icon: 'chart', grup: 'wa', load: () => import('./pages/datachat.js'), admin: false },
   { id: 'pantau', label: 'Pantau Chat', icon: 'eye', grup: 'wa', load: () => import('./pages/pantau.js'), admin: true },
   { id: 'kinerja', label: 'Kinerja CS', icon: 'award', grup: 'wa', load: () => import('./pages/kinerja.js'), admin: true },
+  { id: 'kesehatan', label: 'Cek Kesehatan', icon: 'shield', grup: 'atur', load: () => import('./pages/kesehatan.js'), admin: true },
   { id: 'tim', label: 'Tim & Akses', icon: 'team', grup: 'atur', load: () => import('./pages/tim.js'), admin: true },
   { id: 'pengaturan', label: 'Pengaturan', icon: 'gear', grup: 'atur', load: () => import('./pages/pengaturan.js'), admin: true },
 ];

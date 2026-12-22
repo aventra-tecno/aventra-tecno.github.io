@@ -51,8 +51,24 @@ async function ringkasan(el) {
   <div class="card mt flush" id="saSesi"><div class="card-head"><h3>${icon('chat')}Nomor WhatsApp di gateway</h3></div><div class="muted small" style="padding:0 18px 16px">Memuat…</div></div>
   <div class="card mt" id="saLog"><div class="card-head flat"><h3>${icon('file')}Log gateway <small class="muted">7 hari terakhir</small></h3>
     <div class="seg" id="logF"><button type="button" data-l="" class="on">Semua</button><button type="button" data-l="masalah">Masalah saja</button></div></div>
-    <div id="logIsi" class="muted small">Memuat…</div></div>`;
+    <div id="logIsi" class="muted small">Memuat…</div></div>
+  <div class="card mt" id="saKh"><div class="card-head flat"><h3>${icon('shield')}Cek kesehatan semua bisnis</h3><button class="btn sm primary" id="khSemua">Periksa sekarang</button></div>
+    <div id="khIsi" class="muted small">Memeriksa nomor WA, balasan CS, format order, Pixel, event Meta, dan sinkron iklan setiap bisnis.</div></div>`;
   muatGateway(el);
+  $('#khSemua', el).onclick = async (e) => {
+    const box = $('#khIsi', el); e.target.disabled = true; box.innerHTML = 'Memeriksa…';
+    try {
+      const [{ nilai, hitungStatus, daftarHtml }, list] = await Promise.all([import('./kesehatan.js'), api.sa('sa_cek_kesehatan')]);
+      const hasil = (list || []).map((d) => ({ d, items: nilai(d) })).map((x) => ({ ...x, ...hitungStatus(x.items) })).sort((a, b) => b.bad - a.bad || b.warn - a.warn);
+      box.innerHTML = `<table class="tbl"><thead><tr><th>Bisnis</th><th>Status</th><th>Yang perlu dicek</th><th></th></tr></thead><tbody>${hasil.map((x, i) => `<tr>
+        <td data-l="Bisnis"><b>${esc(x.d.bisnis)}</b></td>
+        <td data-l="Status"><span class="badge ${x.bad ? 'bad' : x.warn ? 'warn' : 'ok'}">${x.bad ? `${x.bad} masalah` : x.warn ? `${x.warn} peringatan` : 'Normal'}</span></td>
+        <td data-l="Yang perlu dicek" class="small">${x.items.filter((y) => y.s === 'bad' || y.s === 'warn').slice(0, 4).map((y) => esc(y.judul)).join(' · ') || '-'}</td>
+        <td class="r"><button class="btn sm" data-kh="${i}">Rincian</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Tidak ada bisnis aktif.</td></tr>'}</tbody></table>`;
+      box.onclick = (ev) => { const b = ev.target.closest('[data-kh]'); if (!b) return; const x = hasil[+b.dataset.kh]; modal(`Cek kesehatan · ${esc(x.d.bisnis)}`, `<div class="kh-list kh-modal">${daftarHtml(x.items)}</div>`, { wide: true }); };
+    } catch (er) { box.innerHTML = /function|does not exist/i.test(er.message) ? 'Jalankan update-1.59.sql dulu.' : esc(er.message); }
+    e.target.disabled = false;
+  };
   $('#gwUp', el).onclick = async () => {
     try { await api.sa('sa_minta_update_gateway'); toast('Permintaan dikirim. Gateway memeriksa dalam ±30 detik.'); }
     catch (e) { toast(/function|does not exist/i.test(e.message) ? 'Jalankan update-1.25.sql dulu' : e.message, 'err'); }

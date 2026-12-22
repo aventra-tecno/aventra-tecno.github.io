@@ -1687,3 +1687,31 @@ html.fx-jeda .info-dot::after { animation-play-state: paused; }
   .gw-log-n, .gw-log-p { grid-column: 1 / -1; }
 }
 #saLog .card-head { flex-wrap: wrap; gap: 8px; } #saLog .card-head h3 small { font-weight: 500; font-size: 12px; margin-left: 4px; }
+
+/* v1.61.0 · Cek Kesehatan */
+.kh-hero { display: flex; align-items: center; gap: 14px; padding: 18px 20px; border-width: 1.5px; }
+.kh-hero > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.kh-hero b { font-size: 17px; } .kh-hero small { color: var(--muted, #6B7C77); }
+.kh-hero-ik { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex: none; }
+.kh-hero-ik .ic { width: 22px; height: 22px; }
+.kh-hero.ok { border-color: #A7E3C0; background: #F0FBF4; } .kh-hero.ok .kh-hero-ik { background: #16A34A; color: #fff; }
+.kh-hero.warn { border-color: #F5D38A; background: #FFFBEB; } .kh-hero.warn .kh-hero-ik { background: #D97706; color: #fff; }
+.kh-hero.bad { border-color: #F5B5B5; background: #FEF2F2; } .kh-hero.bad .kh-hero-ik { background: #DC2626; color: #fff; }
+.kh-list { display: grid; gap: 14px; margin-top: 14px; }
+.kh-grup h3 { margin: 0 0 6px; font-size: 15px; }
+.kh-r { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line, #E4EAE7); }
+.kh-grup h3 + .kh-r { border-top: 0; }
+.kh-ik { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; flex: none; }
+.kh-ik .ic { width: 15px; height: 15px; }
+.kh-r.ok .kh-ik { background: #DCFCE7; color: #15803D; } .kh-r.warn .kh-ik { background: #FEF3C7; color: #B45309; }
+.kh-r.bad .kh-ik { background: #FEE2E2; color: #B91C1C; } .kh-r.info .kh-ik { background: #EEF2F7; color: #64748B; }
+.kh-isi { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.kh-isi b { font-size: 14px; } .kh-isi span { font-size: 13px; color: var(--muted, #6B7C77); line-height: 1.5; overflow-wrap: anywhere; }
+.kh-r .btn { flex: none; }
+.kh-modal { margin-top: 0; max-height: 70vh; overflow: auto; }
+@media (min-width: 1000px) { .kh-list:not(.kh-modal) { grid-template-columns: 1fr 1fr; align-items: start; } }
+@media (max-width: 560px) { .kh-r { flex-wrap: wrap; } .kh-r .btn { margin-left: 40px; } }
+@media (max-width: 560px) {
+  .kh-isi { flex-basis: calc(100% - 40px); }
+  .kh-hero { flex-wrap: wrap; } .kh-hero > div { flex-basis: calc(100% - 60px); } .kh-hero .btn { margin-left: 58px; }
+}
