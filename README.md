@@ -11,3 +11,6 @@ Pengingat rapat, program kerja, dan lainnya per divisi + data Program Kerja (Rak
 
 ## SIMPRO Konveksi (`/konveksi/`)
 Prototipe sistem order & produksi konveksi (Indokonveksi). Satu file HTML tanpa database; data contoh fiktif tersimpan di browser (localStorage).
+
+## MC Surabaya (`/mcsby/`)
+Jadwal order mesin cuci KlinKlin Surabaya (PWA) + invoice PDF per order. Data di Google Sheets lewat Apps Script (`API_URL` di `mcsby/index.html`). Pindahan dari klinklin.online/jadwal/mcsby/.
