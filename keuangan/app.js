@@ -35,6 +35,10 @@ const IK = {
   omzet: '<path d="M4 20h16"/><rect x="5" y="12" width="3.6" height="6" rx="1"/><rect x="10.2" y="7" width="3.6" height="11" rx="1"/><rect x="15.4" y="3.5" width="3.6" height="14.5" rx="1"/>',
   cek: '<path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/><path d="M8.8 12.2l2.2 2.2 4.3-4.6"/>',
   atur: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c0-3.8 3.4-6.3 7.5-6.3s7.5 2.5 7.5 6.3z"/>',
+  kas: '<path d="M5 4.5h12a2 2 0 012 2v13H7a2 2 0 01-2-2z"/><path d="M9 9h6M9 13h6"/>',
+  bank: '<path d="M3 9.5L12 4l9 5.5z"/><path d="M5.5 12v5.5M10 12v5.5M14 12v5.5M18.5 12v5.5M3.5 20.5h17"/>',
+  laporan: '<path d="M6 3h8l4 4v14H6z"/><path d="M9 17v-3M12 17v-6M15 17v-4"/>',
+  lain: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>',
   segar: '<path d="M20 11a8 8 0 00-14.9-3.5M4 4.5v3.9h3.9"/><path d="M4 13a8 8 0 0014.9 3.5M20 19.5v-3.9h-3.9"/>',
   balik: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>'
@@ -59,7 +63,7 @@ async function rpc(nama, isi) {
 let AKU = null, HAL = '', MC = null, JALAN = 0, SIBUK = false;
 const D = { cek: [], omzet: [], galat: {} };
 const S = {
-  st: 'menunggu', bisnis: '', q: '', pilih: null,
+  st: 'menunggu', bisnis: '', q: '', pilih: null, perCek: 'semua', cekDari: '', cekSampai: '',
   per: 'bulan', dari: '', sampai: '', dasar: 'disetujui'
 };
 const BUKTI = new Map();
@@ -88,7 +92,7 @@ function dariMc(r, audit) {
   const st = a && !berubah ? a.keputusan : bukti || metode === 'Tunai' ? 'menunggu' : 'belum';
   return {
     src: 'mc', id: String(r.id), nomor: r.no, bisnis: 'mc', tanggal: r.tanggal, jam: r.waktu, nama: r.nama || '-', wa: r.wa,
-    layanan: [r.pesanan, r.merk].filter(Boolean).join(' · '), total, metode, alamat: r.alamat,
+    layanan: [r.pesanan, r.merk].filter(Boolean).join(' · '), total, metode, alamat: r.alamat, rekening: metode === 'Transfer' && a && !berubah ? a.rekening || 'BCA' : '',
     petugas: (r.cleaners || []).join(', '), adaBukti: !!bukti, bukti, st, berubah: berubah ? a : null,
     oleh: a && !berubah ? a.oleh : '', kapan: a && !berubah ? a.waktu : '', alasan: a && !berubah ? a.catatan : ''
   };
@@ -110,16 +114,19 @@ async function muatMc() {
   const audit = new Map(m.audit.map(a => [a.ref_id, a]));
   return (j.data.rows || []).filter(x => /^\d{4}-\d\d-\d\d/.test(x.tanggal)).map(x => dariMc(x, audit));
 }
-function rentang() {
+function rentang(per = S.per, dari = S.dari, sampai = S.sampai) {
   const h = hariIni(), b = h.slice(0, 7);
-  if (S.per === 'hari') return [h, h];
-  if (S.per === 'minggu') return [geser(h, -6), h];
-  if (S.per === 'lalu') { const a = geser(b + '-01', -1); return [a.slice(0, 7) + '-01', a]; }
-  if (S.per === 'tahun') return [h.slice(0, 4) + '-01-01', h.slice(0, 4) + '-12-31'];
-  if (S.per === 'pilih') return [S.dari, S.sampai];
+  if (per === 'hari') return [h, h];
+  if (per === 'minggu') return [geser(h, -6), h];
+  if (per === 'lalu') { const a = geser(b + '-01', -1); return [a.slice(0, 7) + '-01', a]; }
+  if (per === 'tahun') return [h.slice(0, 4) + '-01-01', h.slice(0, 4) + '-12-31'];
+  if (per === 'pilih') return [dari, sampai];
   return [b + '-01', akhirBulan(b)];
 }
-const rentangCek = () => [geser(hariIni(), -60), geser(hariIni(), 60)];
+const jendelaCek = () => [geser(hariIni(), -60), geser(hariIni(), 60)];
+const periodeCek = () => S.perCek === 'semua' ? jendelaCek() : rentang(S.perCek, S.cekDari, S.cekSampai);
+// yang dimuat selalu mencakup 60 hari terakhir, supaya angka di menu tidak ikut tersaring
+const rentangCek = () => { const j = jendelaCek(), p = periodeCek(); return [p[0] < j[0] ? p[0] : j[0], p[1] > j[1] ? p[1] : j[1]]; };
 
 async function muat(diam) {
   const no = ++JALAN, cek = rentangCek(), om = rentang(), galat = {};
@@ -139,13 +146,13 @@ async function muat(diam) {
     ...(mah ? mah[i].map(dariMahyra) : lama.filter(o => o.src === 'mahyra' && dalam(o, r))),
     ...(MC || []).filter(o => dalam(o, r))];
   const lamaTunggu = new Set(D.cek.filter(o => o.st === 'menunggu').map(kunci)), pernah = D.siap;
-  D.cek = tandaiDobel(susun(0, cek, D.cek)); D.omzet = susun(1, om, D.omzet); D.galat = galat; D.siap = true;
+  D.muat = cek; D.cek = tandaiDobel(susun(0, cek, D.cek)); D.omzet = susun(1, om, D.omzet); D.galat = galat; D.siap = true;
   SIBUK = false;
   if (pernah) {
     const baru = D.cek.filter(o => o.st === 'menunggu' && !lamaTunggu.has(kunci(o))).length;
     if (baru && diam) pesan(baru + ' order baru perlu dicek');
   }
-  if (HAL !== 'atur') gambar(); else { tandaSegar(); gambarMenu(); }
+  if (HAL === 'omzet' || HAL === 'cek') gambar(); else { tandaSegar(); gambarMenu(); }
 }
 const kunci = o => o.src + ':' + o.id;
 function tandaiDobel(a) {
@@ -161,24 +168,29 @@ const tandaSegar = () => { const b = $('#segar'); if (b) b.classList.toggle('jal
 
 /* ---------- rangka ---------- */
 function menu() {
-  return [['omzet', 'Omzet'], ['cek', 'Cek Bayar'], ['atur', AKU.pemilik ? 'Pengaturan' : 'Akun']];
+  return [['omzet', 'Omzet'], ['cek', 'Cek Bayar'], ['kas', 'Buku Kas'], ['bank', 'Kas Bank'], ['laporan', 'Laporan'], ['atur', AKU.pemilik ? 'Pengaturan' : 'Akun']];
 }
-const JUDUL = { omzet: 'Omzet', cek: 'Cek Pembayaran', atur: 'Pengaturan' };
+const JUDUL = { omzet: 'Omzet', cek: 'Cek Pembayaran', kas: 'Buku Kas', bank: 'Kas Bank', laporan: 'Laporan', atur: 'Pengaturan' };
 function gambarMenu() {
-  const n = D.cek.filter(o => o.st === 'menunggu').length;
-  const isi = menu().map(([k, l]) => {
+  const w = jendelaCek(), n = D.cek.filter(o => o.st === 'menunggu' && o.tanggal >= w[0] && o.tanggal <= w[1]).length;
+  const tombol = ([k, l]) => {
     const j = k === 'cek' ? n : 0;
     return `<button data-hal="${k}" ${HAL === k ? 'aria-current="page"' : ''}>${ik(k)}<span>${l}</span>${j ? `<span class="lencana">${j > 99 ? '99+' : j}</span>` : ''}</button>`;
-  }).join('');
-  $('.bawah').innerHTML = isi;
+  }, isi = menu().map(tombol).join(''), HP = ['omzet', 'cek', 'kas', 'laporan'];
+  $('.bawah').innerHTML = menu().filter(m => HP.includes(m[0])).map(tombol).join('') + `<button data-lain ${HP.includes(HAL) ? '' : 'aria-current="page"'}>${ik('lain')}<span>Lainnya</span></button>`;
   $('.samping').innerHTML = `<div class="merek"><img src="icon-192.png" alt=""><span>KLINHOME INDONESIA<small>Keuangan</small></span></div>${isi}<a class="balik" href="../agenda/">${ik('balik')}<span>Kembali ke Agenda</span></a><div class="akun">${esc(AKU.nama)}</div>`;
 }
 function buka(hal) {
   if (!menu().some(m => m[0] === hal)) hal = menu()[0][0];
-  if (HAL !== hal) { S.q = ''; S.bisnis = ''; S.pilih = null; }
+  if (HAL !== hal) { S.q = ''; S.bisnis = ''; S.pilih = null; K.bisnis = K.jenis = K.rek = ''; }
   HAL = hal; if (location.hash !== '#' + hal) history.replaceState(null, '', '#' + hal);
+  if ((hal === 'kas' || hal === 'bank') && !cocokKas()) { K.siap = false; muatKas(); }
+  if ((hal === 'omzet' || hal === 'cek') && D.usang) { D.usang = false; D.siap = false; muat(); }
+  if (hal === 'laporan') { L.bulan = L.bulan || hariIni().slice(0, 7); muatLaporan(); }
   gambar(); scrollTo(0, 0);
 }
+const cocokKas = () => { const r = rentang(); return K.siap && K.erp && K.erp.dari === r[0] && K.erp.sampai === r[1] && Date.now() - (K.waktu || 0) < 6e4; };
+function segarkan(diam) { if (HAL === 'kas' || HAL === 'bank') muatKas(); else if (HAL === 'laporan') muatLaporan(true); else muat(diam); }
 function gambar() {
   if (!$('.rangka')) $('#akar').innerHTML = `<div class="rangka"><nav class="samping" aria-label="Menu"></nav><div>
     <header class="kepala"><div class="isi"><a class="bulat keagenda" href="../agenda/" aria-label="Kembali ke Agenda">${ik('balik')}</a><div class="judul"><b>KLINHOME INDONESIA</b><h1></h1></div><button class="bulat" id="segar" aria-label="Muat ulang data">${ik('segar')}</button></div></header><main></main></div></div>
@@ -186,7 +198,7 @@ function gambar() {
   $('.kepala h1').textContent = HAL === 'atur' && !AKU.pemilik ? 'Akun' : JUDUL[HAL];
   gambarMenu(); tandaSegar();
   const f = document.activeElement, id = f && f.id, pos = id === 'cari' ? f.selectionStart : 0;
-  ({ omzet: halOmzet, cek: halCek, atur: halAtur })[HAL]();
+  ({ omzet: halOmzet, cek: halCek, kas: halKas, bank: halBank, laporan: halLaporan, atur: halAtur })[HAL]();
   if (id === 'cari' && $('#cari')) { $('#cari').focus(); $('#cari').setSelectionRange(pos, pos); }
 }
 const bannerGalat = () => Object.entries(D.galat).map(([k, v]) =>
@@ -279,7 +291,7 @@ const chipSt = (a, aktif) => [...Object.entries(ST).filter(([s]) => s !== 'batal
   .map(([s, l]) => `<button class="chip" data-st="${s}" aria-pressed="${aktif === s}">${l}<b class="angka">${s ? a.filter(o => o.st === s).length : a.length}</b></button>`).join('');
 
 function daftarCek() {
-  const dasar = D.cek.filter(o => (!S.bisnis || o.bisnis === S.bisnis) && cocok(o));
+  const [a, b] = periodeCek(), dasar = D.cek.filter(o => o.tanggal >= a && o.tanggal <= b && (!S.bisnis || o.bisnis === S.bisnis) && cocok(o));
   return { dasar, tampil: urut(dasar.filter(o => !S.st || o.st === S.st)) };
 }
 function halCek() {
@@ -287,10 +299,11 @@ function halCek() {
   const { dasar, tampil } = daftarCek();
   const po = D.cek.find(o => kunci(o) === S.pilih);
   $('main').innerHTML = bannerGalat() + `<div class="alat"><input class="cari" id="cari" type="search" placeholder="Cari nama, nomor order, nominal" aria-label="Cari order" value="${esc(S.q)}">
+    <div class="chip-b" role="group" aria-label="Tanggal">${[['semua', 'Semua tanggal'], ...PER].map(([k, l]) => `<button class="chip" data-percek="${k}" aria-pressed="${S.perCek === k}">${k === 'pilih' && S.perCek === 'pilih' ? (S.cekDari === S.cekSampai ? tgl(S.cekDari) : tgl(S.cekDari, { day: 'numeric', month: 'short' }) + ' – ' + tgl(S.cekSampai)) : l}</button>`).join('')}</div>
     <div class="chip-b" role="group" aria-label="Status">${chipSt(dasar, S.st)}</div>
     <div class="chip-b" role="group" aria-label="Bisnis"><button class="chip" data-bisnis="" aria-pressed="${!S.bisnis}">Semua bisnis</button>${AKU.bisnis.filter(b => b.aktif || D.cek.some(o => o.bisnis === b.id)).map(b => `<button class="chip" data-bisnis="${esc(b.id)}" aria-pressed="${S.bisnis === b.id}"><i class="titik" style="background:${warna(b.id)}"></i>${esc(b.nama)}</button>`).join('')}</div></div>
-    <div class="dua-panel"><div class="daftar">${tampil.slice(0, 200).map(kartuOrder).join('') || kosong(S.st === 'menunggu' && !S.q ? 'Semua sudah dicek' : 'Tidak ada order', S.st === 'menunggu' && !S.q ? 'Order dengan bukti baru akan muncul di sini.' : 'Coba ubah status, bisnis, atau pencarian.')}
-    ${tampil.length > 200 ? `<p class="pudar">Menampilkan 200 dari ${tampil.length} order. Persempit lewat pencarian.</p>` : ''}<p class="pudar" style="text-align:center">Order 60 hari terakhir dan yang akan datang</p></div>
+    <div class="dua-panel"><div class="daftar">${tampil.slice(0, 200).map(kartuOrder).join('') || kosong(S.st === 'menunggu' && !S.q && S.perCek === 'semua' ? 'Semua sudah dicek' : 'Tidak ada order', S.st === 'menunggu' && !S.q && S.perCek === 'semua' ? 'Order dengan bukti baru akan muncul di sini.' : 'Coba ubah tanggal, status, bisnis, atau pencarian.')}
+    ${tampil.length > 200 ? `<p class="pudar">Menampilkan 200 dari ${tampil.length} order. Persempit lewat pencarian.</p>` : ''}${S.perCek === 'semua' ? '<p class="pudar" style="text-align:center">Order 60 hari terakhir dan yang akan datang</p>' : ''}</div>
     <aside class="panel" aria-label="Rincian order">${po ? '' : kosong('Pilih order', 'Rincian dan bukti transfer tampil di sini.')}</aside></div>`;
   if (lebar() && po) isiRincian($('.panel'), po);
 }
@@ -314,6 +327,7 @@ function isiRincian(wadah, o) {
       ${o.berubah ? `<div class="galat awas">Nominal atau bukti berubah setelah ${o.berubah.keputusan} ${esc(o.berubah.oleh || '')}. Nominal waktu itu ${rp(o.berubah.nominal)}. Cek ulang.</div>` : ''}
       ${o.dobel ? `<div class="galat awas">Mirip dengan ${esc(o.dobel)}: nama, tanggal, dan nominalnya sama.</div>` : ''}
       ${o.st === 'ditolak' ? `<div class="galat">Ditolak${o.oleh ? ' ' + esc(o.oleh) : ''}: ${esc(o.alasan || '-')}</div>` : ''}
+      ${o.src === 'mc' && o.metode === 'Transfer' && o.st === 'menunggu' ? '<label class="isian"><span>Masuk ke rekening</span><select id="mcRek"><option value="BCA">BCA</option><option value="MANDIRI">Mandiri</option></select></label>' : ''}
       <div class="bukti"><p>${o.adaBukti ? 'Memuat bukti…' : o.metode === 'Tunai' ? 'Pembayaran tunai, tidak ada bukti transfer' : 'Belum ada bukti transfer'}</p></div>
       <dl class="data">${baris.filter(b => b[1]).map(([k, v, h]) => `<dt>${k}</dt><dd>${h || esc(v)}</dd>`).join('')}${o.st === 'disetujui' ? `<dt>Disetujui</dt><dd>${esc(o.oleh || 'finance')}${o.kapan ? ', ' + waktu(o.kapan) : ''}</dd>` : ''}</dl>
     </div>${kaki ? `<div class="kaki">${kaki}</div>` : ''}`;
@@ -369,12 +383,13 @@ async function aksi(apa, o, b) {
   let catatan = null;
   if (apa === 'tolak' && !(catatan = await tanya({ judul: 'Tolak pembayaran', teks: o.nama + ' · ' + rp(o.total), tombol: 'Tolak', merah: 1, isian: 1 }))) return;
   if (apa === 'ulang' && !await tanya({ judul: 'Batalkan keputusan?', teks: 'Order kembali ke Perlu dicek' + (o.st === 'disetujui' ? ' dan keluar dari omzet disetujui.' : '.'), tombol: 'Batalkan keputusan' })) return;
+  const rekMc = $('#mcRek') ? $('#mcRek').value : '';
   b.disabled = true;
   try {
     {
       const p = { setuju: 'disetujui', tolak: 'ditolak', ulang: 'belum' }[apa];
       if (o.src === 'mahyra') await rpc('keu_putus_mahyra', { p_id: o.id, p_keputusan: p, p_nominal: o.total, p_catatan: catatan });
-      else if (o.src === 'mc') await rpc('keu_putus_mc', { p_ref: o.id, p_keputusan: p, p_nominal: o.total, p_bukti: o.bukti, p_catatan: catatan });
+      else if (o.src === 'mc') await rpc('keu_putus_mc', { p_ref: o.id, p_keputusan: p, p_nominal: o.total, p_bukti: o.bukti, p_catatan: catatan }).then(() => apa === 'setuju' && rekMc ? rpc('keu_mc_rekening', { p_ref: o.id, p_rekening: rekMc }).catch(x => console.warn(x.message)) : 0);
       else await rpc('keu_putus_manual', { p_id: o.id, p_keputusan: p, p_diubah: o.diubah, p_catatan: catatan });
     }
   } catch (e) { b.disabled = false; pesan(e.message, 1); if (/diubah/.test(e.message)) { tutup(); muat(); } return; }
@@ -412,21 +427,24 @@ async function halAtur() {
 }
 
 /* ---------- pilih tanggal ---------- */
-function pilihTanggal() {
-  const [a, b] = rentang();
+function pilihTanggal(cek) {
+  const [a, b] = cek ? S.perCek === 'semua' ? rentang('bulan') : periodeCek() : rentang();
   lembar(l => {
     l.innerHTML = `<header><div><h2>Pilih tanggal</h2></div><button class="tutup" data-tutup aria-label="Tutup">${ik('x', 20)}</button></header><div class="gulir dua"><label class="isian"><span>Dari</span><input type="date" id="tA" value="${a}"></label><label class="isian"><span>Sampai</span><input type="date" id="tB" value="${b}"></label></div><div class="kaki"><button class="tbl" id="tOk">Tampilkan</button></div>`;
-    $('#tOk').onclick = () => { let x = $('#tA').value, y = $('#tB').value; if (!x || !y) return pesan('Isi kedua tanggal', 1); if (x > y) [x, y] = [y, x]; S.per = 'pilih'; S.dari = x; S.sampai = y; tutup(); gantiPeriode(); };
+    $('#tOk').onclick = () => { let x = $('#tA').value, y = $('#tB').value; if (!x || !y) return pesan('Isi kedua tanggal', 1); if (x > y) [x, y] = [y, x]; tutup(); if (cek) { S.perCek = 'pilih'; S.cekDari = x; S.cekSampai = y; return gantiCek(); } S.per = 'pilih'; S.dari = x; S.sampai = y; gantiPeriode(); };
   });
 }
-function gantiPeriode() { D.siap = false; gambar(); muat(); }
+function gantiPeriode() { if (HAL === 'kas' || HAL === 'bank') { K.siap = false; D.usang = true; gambar(); return muatKas(); } D.siap = false; gambar(); muat(); }
+function gantiCek() { S.pilih = null; const p = periodeCek(); if (D.muat && p[0] >= D.muat[0] && p[1] <= D.muat[1]) return gambar(); D.siap = false; gambar(); muat(); }
 
 /* ---------- kejadian ---------- */
 document.addEventListener('click', e => {
   const t = s => e.target.closest(s); let b;
   if (t('[data-tutup]') || e.target.matches('#lapis .tirai')) { tutup(); if (t('.panel')) { S.pilih = null; halCek(); } return; }
-  if (b = t('[data-hal]')) return buka(b.dataset.hal);
-  if (t('#segar')) return muat();
+  if (b = t('[data-hal]')) { tutup(); return buka(b.dataset.hal); }
+  if (t('#segar')) return segarkan();
+  if (t('[data-lain]')) return lembar(l => l.innerHTML = `<header><div><h2>Menu lainnya</h2></div><button class="tutup" data-tutup aria-label="Tutup">${ik('x', 20)}</button></header><div class="gulir menu-lain">${menu().filter(m => ['bank', 'atur'].includes(m[0])).map(([k, l]) => `<button data-hal="${k}">${ik(k)}${l}</button>`).join('')}</div>`);
+  if (b = t('[data-percek]')) { if (b.dataset.percek === 'pilih') return pilihTanggal(true); S.perCek = b.dataset.percek; return gantiCek(); }
   if (b = t('[data-order]')) return bukaOrder(b.dataset.order);
   if (b = t('[data-per]')) { if (b.dataset.per === 'pilih') return pilihTanggal(); S.per = b.dataset.per; return gantiPeriode(); }
   if (b = t('[data-dasar]')) { S.dasar = b.dataset.dasar; return halOmzet(); }
@@ -441,13 +459,13 @@ document.addEventListener('keydown', e => {
 let lbr = innerWidth; addEventListener('resize', () => { if (AKU && innerWidth !== lbr) { lbr = innerWidth; if (HAL === 'omzet' || HAL === 'cek') gambar(); } });
 addEventListener('hashchange', () => AKU && buka(location.hash.slice(1)));
 const santai = () => AKU && !document.hidden && !SIBUK && !$('.tirai') && !$('.zoom') && document.activeElement?.id !== 'cari';
-setInterval(() => { if (santai()) muat(true); }, 120000);
+setInterval(() => { if (santai()) segarkan(true); }, 120000);
 let tersembunyi = 0;
-document.addEventListener('visibilitychange', () => { if (document.hidden) tersembunyi = Date.now(); else if (Date.now() - tersembunyi > 30000 && santai()) muat(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) tersembunyi = Date.now(); else if (Date.now() - tersembunyi > 30000 && santai()) segarkan(true); });
 
 /* ---------- masuk ---------- */
 function halMasuk(galat) {
-  $('#akar').innerHTML = `<div class="masuk"><form><img src="icon-192.png" alt=""><h1>KLINHOME INDONESIA</h1><p class="sub">Keuangan</p>${galat ? `<div class="galat" role="alert">${esc(galat)}</div>` : ''}
+  $('#akar').innerHTML = `<div class="gerbang"><form><img src="icon-192.png" alt=""><h1>KLINHOME INDONESIA</h1><p class="sub">Keuangan</p>${galat ? `<div class="galat" role="alert">${esc(galat)}</div>` : ''}
     <label class="isian"><span>Email akun Agenda</span><input name="email" type="email" autocomplete="username" required></label><label class="isian"><span>Kata sandi</span><input name="sandi" type="password" autocomplete="current-password" required></label>
     <button class="tbl penuh">Masuk</button><a class="tbl garis penuh" style="margin-top:10px" href="../agenda/">Buka Agenda</a></form></div>`;
   $('form').onsubmit = async e => {
@@ -471,7 +489,7 @@ async function mulai() {
   } catch (e) { halTanpaAkses(e.message); }
 }
 function halTanpaAkses(t, order) {
-  $('#akar').innerHTML = `<div class="masuk"><form><h1>Belum bisa dibuka</h1><div class="galat">${esc(t)}</div>${order ? '<a class="tbl penuh" href="../agenda/#buatorder">Buka Buat Order</a>' : '<button class="tbl penuh">Coba lagi</button>'}<button type="button" class="tbl garis penuh" style="margin-top:10px">Ganti akun</button></form></div>`;
+  $('#akar').innerHTML = `<div class="gerbang"><form><h1>Belum bisa dibuka</h1><div class="galat">${esc(t)}</div>${order ? '<a class="tbl penuh" href="../agenda/#buatorder">Buka Buat Order</a>' : '<button class="tbl penuh">Coba lagi</button>'}<button type="button" class="tbl garis penuh" style="margin-top:10px">Ganti akun</button></form></div>`;
   $('form').onsubmit = e => { e.preventDefault(); location.reload(); };
   $('button.garis').onclick = async () => { await sb.auth.signOut({ scope: 'local' }); halMasuk(); };
 }

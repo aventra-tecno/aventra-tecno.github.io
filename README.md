@@ -25,5 +25,6 @@ Pindahan dari mahyrarelaksia.com (landing page tetap di sana). Skrip SQL & Edge 
 Finance & admin untuk semua bisnis: cek bukti transfer, approve, omzet per bisnis dan total. Order manual dicatat admin di `/agenda/` (menu Buat Order & Order Manual, `agenda/js/order.js`).
 Login & database memakai Supabase Agenda (`agenda/config.json`, tabel berawalan `keu_`); tombolnya muncul di menu `/agenda/` untuk akun yang diberi akses.
 Sumber order: ERP Mahyra (lewat penghubung antar database, `jembatan_keuangan` di Supabase Mahyra), aplikasi MC Surabaya (Apps Script), dan order manual (`keu_manual`).
+Buku Kas, Kas Bank & Laporan ada di `keuangan/kas.js`. Laporan Mahyra memakai rumus dari `mahyra/office.html` langsung (daftar `FUNGSI_ERP`), jadi jangan ganti nama fungsi itu di office.html tanpa menyesuaikan `kas.js`.
 Kunci penghubung & Apps Script tersimpan di database. Skrip SQL tidak ditaruh di repo publik ini.
 Setiap update: naikkan versi di `sw.js` (CACHE + SHELL) dan `?v=` di `index.html`.
