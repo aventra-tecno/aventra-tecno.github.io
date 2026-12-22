@@ -7,6 +7,7 @@ Jangan upload `signing.keystore` atau `signing-key-info.txt` ke repo mana pun.
 ## Aventra Agenda (`/agenda/`)
 Pengingat rapat, program kerja, dan lainnya per divisi + data Program Kerja (Raker). Database: Supabase (tabel berawalan `ag_`).
 - `agenda/config.json` → isi `supabaseUrl` dan `anonKey` (publishable key saja, jangan service_role).
+- Setiap update `agenda/`: naikkan versi di `sw.js` dan `?v=` di `index.html`.
 - `agenda-desktop/` → sumber aplikasi tray Windows; installer dibangun otomatis oleh workflow `.github/workflows/agenda-desktop.yml` ke Release `agenda-desktop`.
 
 ## SIMPRO Konveksi (`/konveksi/`)
