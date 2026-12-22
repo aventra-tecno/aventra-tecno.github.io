@@ -139,7 +139,66 @@ textarea.i { min-height: 76px; resize: vertical; }
 @keyframes tin { from { opacity: 0; transform: translateY(8px); } }
 .loading { text-align: center; padding: 30px; color: var(--muted); }
 
-@media (min-width: 900px) {
-  .bnav { max-width: 520px; left: 50%; transform: translateX(-50%); bottom: 14px; border-radius: 20px; }
-  .modal { align-items: center; } .modal .sheet { border-radius: 20px; }
+/* v1.1 — lot pilihan, urutan kartu di HP */
+.chips.lots { margin: -4px 0 12px; }
+.chips.lots button { font-family: "IBM Plex Mono", monospace; padding: 6px 10px; }
+.fgrid { display: flex; flex-direction: column; }
+.fgrid .col { display: contents; }
+.o1 { order: 1; } .o2 { order: 2; } .o3 { order: 3; } .o4 { order: 4; } .o5 { order: 5; } .o6 { order: 6; }
+.lgrid .empty { grid-column: 1 / -1; }
+
+/* ===== tampilan desktop: satu layar penuh ===== */
+@media (min-width: 1024px) {
+  html, body { font-size: 14px; }
+  .top-in { max-width: none; padding: 10px 24px; }
+  main { max-width: none; padding: 16px 24px 20px; }
+  /* menu pindah ke header */
+  .bnav { top: 10px; bottom: auto; left: 50%; right: auto; transform: translateX(-50%); padding: 0; background: none; border-radius: 0; align-items: center; gap: 6px; z-index: 40; }
+  .bnav a { flex: none; flex-direction: row; gap: 8px; font-size: 14px; padding: 9px 16px; border-radius: 12px; }
+  .bnav a.on { background: rgba(255,255,255,.18); }
+  .bnav a svg { width: 18px; height: 18px; }
+  .bnav a.mid i { width: auto; height: auto; margin: 0; background: none; box-shadow: none; color: inherit; border-radius: 0; }
+  .bnav a.mid i svg { width: 18px; height: 18px; stroke-width: 2.4; }
+  .bnav a.mid { background: var(--gold); color: var(--navy); }
+  .bnav a.mid.on { background: var(--gold); box-shadow: 0 0 0 2px #fff inset; }
+  #toasts { left: auto; right: 24px; transform: none; bottom: 24px; }
+  .modal { align-items: center; } .modal .sheet { border-radius: 20px; max-width: 900px; }
+
+  .card { padding: 14px 16px; margin-bottom: 14px; }
+  label.f { margin-bottom: 10px; }
+  input.i, select.i, textarea.i { padding: 8px 11px; border-radius: 10px; }
+  .seg button { padding: 9px; }
+  .chips button { padding: 5px 10px; font-size: 12.5px; }
+  h2 { margin: 0 0 12px; }
+
+  /* form 3 kolom */
+  .fgrid { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(380px, 1.25fr) minmax(340px, 1.1fr); gap: 16px; align-items: start; }
+  .fgrid .col { display: flex; flex-direction: column; min-width: 0; }
+  .fgrid .col > .card { margin-bottom: 14px; }
+  .fgrid textarea.i { min-height: 60px; }
+  .fgrid .chips + input.i { margin-top: 6px; }
+  .shots label.f:last-child { margin-bottom: 0; }
+  .shot { padding: 8px; }
+  .shot .pv img { max-height: 170px; }
+  .shot .acts button { flex-direction: row; justify-content: center; gap: 6px; padding: 8px 4px; }
+  .shot .acts button svg { width: 17px; height: 17px; }
+  .shot .hint { display: none; }
+
+  /* daftar */
+  .ltop { display: grid; grid-template-columns: 420px 1fr; gap: 16px; align-items: center; margin-bottom: 14px; }
+  .ltop .filters, .ltop .sum { margin: 0; }
+  .lgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 14px; }
+  .lgrid .card { margin: 0; }
+  .lgrid .tr:hover { box-shadow: 0 6px 18px rgba(16,24,40,.12); }
+
+  /* detail */
+  .dgrid { display: grid; grid-template-columns: minmax(360px, 440px) 1fr; gap: 16px; align-items: start; }
+  .dphotos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .dphotos .card { margin: 0; }
+  .dphotos .ph { max-height: calc(100vh - 190px); cursor: zoom-in; }
+
+  /* statistik */
+  .sgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; align-items: start; }
+  .sgrid .card { margin: 0; }
+  .sum b { font-size: 19px; }
 }

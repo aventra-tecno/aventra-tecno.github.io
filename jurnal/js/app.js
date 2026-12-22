@@ -102,11 +102,11 @@ function pageList(el) {
   const months = [...new Set(ROWS.map((r) => String(r.Tanggal || '').slice(0, 7)).filter(Boolean))].sort().reverse();
   const st = window.__flt || (window.__flt = { m: '', h: '' });
   el.innerHTML = `
-    <div class="filters">
+    <div class="ltop"><div class="filters">
       <select class="i" id="fm"><option value="">Semua bulan</option>${months.map((m) => `<option value="${m}" ${st.m === m ? 'selected' : ''}>${BULAN[+m.slice(5) - 1]} ${m.slice(0, 4)}</option>`).join('')}</select>
       <select class="i" id="fh"><option value="">Semua hasil</option>${HASIL.map((h) => `<option ${st.h === h ? 'selected' : ''}>${h}</option>`).join('')}</select>
     </div>
-    <div id="sum"></div><div id="lst"></div>`;
+    <div id="sum"></div></div><div id="lst" class="lgrid"></div>`;
   const draw = () => {
     let rs = ROWS.filter((r) => (!st.m || String(r.Tanggal).startsWith(st.m)) && (!st.h || r.Hasil === st.h));
     rs.sort((a, b) => (+b.No || 0) - (+a.No || 0));
@@ -140,6 +140,7 @@ function pageDetail(el, id) {
   const rr = rrOf(r, tpHit);
   const ph = (id2, t) => id2 ? `<div class="card"><h3>${t}</h3><img class="ph" src="${img(id2, 1400)}" data-big="${esc(id2)}" alt=""></div>` : '';
   el.innerHTML = `
+    <div class="dgrid"><div class="dcol">
     <div class="card">
       <div class="l1 tr" style="cursor:default"><span class="no">#${esc(r.No)}</span>&nbsp;<span class="bdg ${String(r.Posisi).toLowerCase() === 'sell' ? 'sell' : 'buy'}">${esc(r.Posisi)}</span>&nbsp;<span class="bdg ${resCls(r.Hasil)}">${esc(r.Hasil || 'Open')}</span></div>
       <h2 style="margin:8px 0 10px">${esc(r.Pair)} · ${esc(r.Hari)}, ${esc(fmtTgl(r.Tanggal))} ${esc(r.Jam || '')}</h2>
@@ -154,8 +155,11 @@ function pageDetail(el, id) {
         ${r.Catatan ? `<div class="w"><small>Catatan</small>${esc(r.Catatan).replace(/\n/g, '<br>')}</div>` : ''}
       </div>
     </div>
+    <div class="row"><button class="btn light" id="ed">Ubah</button><button class="btn red" id="del">Hapus</button></div>
+    </div><div class="dphotos">
     ${ph(r.FotoEntry, 'Gambar saat buka posisi')}${ph(r.FotoHasil, 'Gambar hasil')}
-    <div class="row"><button class="btn light" id="ed">Ubah</button><button class="btn red" id="del">Hapus</button></div>`;
+    ${!r.FotoEntry && !r.FotoHasil ? '<div class="card empty">Belum ada gambar</div>' : ''}
+    </div></div>`;
   $('#ed', el).onclick = () => location.hash = '#/edit/' + id;
   $('#del', el).onclick = () => modal(`<h2>Hapus jurnal #${esc(r.No)}?</h2><p class="muted">Baris di spreadsheet ikut terhapus. Foto tetap ada di Google Drive.</p><div class="row"><button class="btn ghost" id="no">Batal</button><button class="btn red" id="yes">Hapus</button></div>`, (m) => {
     $('#no', m).onclick = closeModal;
@@ -196,9 +200,12 @@ function pageForm(el, id) {
       <div class="hint">Screenshot bisa langsung di-paste (Ctrl+V) setelah kotak ini dipilih</div>
     </div></label>`;
 
+  const LOTS = ['0.01', '0.02', '0.03', '0.05', '0.1', '0.2', '0.5', '1'];
   el.innerHTML = `
-    <h2>${old ? 'Ubah jurnal #' + esc(old.No) : 'Jurnal baru'}</h2>
-    <div class="card">
+    <div class="ptitle"><h2>${old ? 'Ubah jurnal #' + esc(old.No) : 'Jurnal baru'}</h2></div>
+    <div class="fgrid">
+    <div class="col">
+    <div class="card o1">
       <div class="row">
         <label class="f"><span>No</span><input class="i num auto" value="${esc(nextNo)}${old ? '' : ' (otomatis)'}" readonly></label>
         <label class="f"><span>Hari</span><input class="i auto" id="hari" value="${esc(hariOf(r.Tanggal))}" readonly></label>
@@ -209,16 +216,12 @@ function pageForm(el, id) {
       </div>
       <div class="row">
         <label class="f"><span>Pair</span><input class="i" id="pair" value="${esc(r.Pair || '')}"></label>
-        <label class="f"><span>Lot</span><input class="i num" id="lot" inputmode="decimal" value="${esc(r.Lot || '')}"></label>
+        <label class="f"><span>Lot</span><input class="i num" id="lot" inputmode="decimal" placeholder="ketik / pilih" value="${esc(r.Lot || '')}"></label>
       </div>
+      <div class="chips lots" id="lots">${LOTS.map((v) => `<button type="button" data-v="${v}">${v}</button>`).join('')}</div>
       <label class="f"><span>Posisi</span><div class="seg" id="pos"><button type="button" class="buy ${r.Posisi !== 'SELL' ? 'on' : ''}" data-v="BUY">BUY</button><button type="button" class="sell ${r.Posisi === 'SELL' ? 'on' : ''}" data-v="SELL">SELL</button></div></label>
     </div>
-    <div class="card">
-      ${chipBox('M15', 'M15')}
-      ${chipBox('M5', 'M5')}
-      ${chipBox('Konfirmasi', 'Konfirmasi')}
-    </div>
-    <div class="card">
+    <div class="card o3">
       <div class="row">
         <label class="f"><span>Entry</span><input class="i num" id="Entry" inputmode="decimal" value="${esc(r.Entry ?? '')}"></label>
         <label class="f"><span>SL</span><input class="i num" id="SL" inputmode="decimal" value="${esc(r.SL ?? '')}"></label>
@@ -230,16 +233,34 @@ function pageForm(el, id) {
       </div>
       <div class="muted" id="rr"></div>
     </div>
-    <div class="card">
+    </div>
+    <div class="col">
+    <div class="card o2">
+      ${chipBox('M15', 'M15')}
+      ${chipBox('M5', 'M5')}
+      ${chipBox('Konfirmasi', 'Konfirmasi')}
+    </div>
+    <div class="card o5">
+      <label class="f"><span>Hasil</span><div class="chips res" id="hasil">${HASIL.map((h) => `<button type="button" data-v="${h}" class="${(r.Hasil || 'Open') === h ? 'on' : ''}">${h}</button>`).join('')}</div></label>
+      <div class="row">
+        <label class="f"><span>Profit / loss ($)</span><input class="i num" id="PL" inputmode="decimal" placeholder="12.5 atau -8" value="${esc(r.PL ?? '')}"></label>
+      </div>
+      <label class="f"><span>Catatan</span><textarea class="i" id="cat">${esc(r.Catatan || '')}</textarea></label>
+    </div>
+    </div>
+    <div class="col">
+    <div class="card o4 shots">
       ${shotBox('FotoEntry', 'Gambar saat buka posisi')}
       ${shotBox('FotoHasil', 'Gambar hasil')}
     </div>
-    <div class="card">
-      <label class="f"><span>Hasil</span><div class="chips res" id="hasil">${HASIL.map((h) => `<button type="button" data-v="${h}" class="${(r.Hasil || 'Open') === h ? 'on' : ''}">${h}</button>`).join('')}</div></label>
-      <label class="f"><span>Profit / loss ($)</span><input class="i num" id="PL" inputmode="decimal" placeholder="contoh: 12.5 atau -8" value="${esc(r.PL ?? '')}"></label>
-      <label class="f"><span>Catatan</span><textarea class="i" id="cat">${esc(r.Catatan || '')}</textarea></label>
+    <button class="btn green o6" id="save"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>Simpan</button>
     </div>
-    <button class="btn green" id="save"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>Simpan</button>`;
+    </div>`;
+
+  // lot: ketik sendiri atau pilih
+  const lotMark = () => { const v = num($('#lot', el).value); el.querySelectorAll('#lots button').forEach((b) => b.classList.toggle('on', v !== null && num(b.dataset.v) === v)); };
+  el.querySelectorAll('#lots button').forEach((b) => b.onclick = () => { $('#lot', el).value = b.dataset.v; lotMark(); });
+  $('#lot', el).oninput = lotMark; lotMark();
 
   // hari otomatis dari tanggal
   $('#tgl', el).oninput = (e) => $('#hari', el).value = hariOf(e.target.value);
@@ -356,12 +377,14 @@ function pageStats(el) {
     <h2>Statistik</h2>
     <div class="sum"><div><small>Trade selesai</small><b>${done.length}</b></div><div><small>Win rate</small><b>${w + l ? Math.round(w / (w + l) * 100) : 0}%</b></div><div><small>P/L $</small><b>${money(pl)}</b></div></div>
     <div class="card"><h3>Hasil</h3><div class="chips">${hasil.map(([h, n]) => `<span class="bdg ${resCls(h)}" style="font-size:13px;padding:5px 10px">${h}: ${n}</span>`).join('') || '<span class="muted">Belum ada trade selesai</span>'}</div></div>
+    <div class="sgrid">
     ${bars('Per posisi', group((r) => [r.Posisi]))}
     ${bars('Per konfirmasi', group((r) => splitV(r.Konfirmasi)))}
     ${bars('Per kondisi M15', group((r) => splitV(r.M15)))}
     ${bars('Per kondisi M5', group((r) => splitV(r.M5)))}
     ${bars('Per hari', group((r) => [r.Hari]))}
-    ${bars('Per pair', group((r) => [r.Pair]))}`;
+    ${bars('Per pair', group((r) => [r.Pair]))}
+    </div>`;
 }
 
 // ---------- halaman: setelan ----------
