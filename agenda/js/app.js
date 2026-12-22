@@ -1,7 +1,7 @@
 /* Aventra Agenda · inti aplikasi: koneksi Supabase, login, organisasi, simpan data, menu */
 var CFG = null, SB = null, SESSION = null, ORGS = [], ORG = null, ME = null, USER = null;
 var D = null, TAB = 'pengingat', F = { div: 'Semua', goal: 'Semua', p26div: 'Semua', jdiv: 'Semua' };
-var APP_VERSION = '1.7.0';
+var APP_VERSION = '1.8.0';
 var KEU = false; // akun ini punya akses Aventra Keuangan (/keuangan/)
 var TABLE_KEYS = ['program', 'goals', 'kpi', 'p26', 'renstra', 'renja', 'kpiDiv', 'steps', 'effJob', 'effBlock', 'effAns'];
 
@@ -17,7 +17,9 @@ var ICON = {
   anggota: 'M16 11a3 3 0 100-6 3 3 0 000 6zm-8 0a3 3 0 100-6 3 3 0 000 6zm0 2c-2.7 0-8 1.3-8 4v3h16v-3c0-2.7-5.3-4-8-4zm8 0c-.3 0-.7 0-1.1.1 1.3.9 2.1 2.2 2.1 3.9v3h7v-3c0-2.7-5.3-4-8-4z'
 };
 var ALL_TABS = [['ringkasan', 'Ringkasan', 'raker'], ['pengingat', 'Pengingat'], ['jadwal', 'Jadwal 2027', 'raker'], ['p26', 'Program 2026', 'raker'],
-  ['program', 'Program 2027', 'raker'], ['renstra', 'Renstra & Renja', 'raker'], ['goals', 'Goals 2027', 'raker'], ['kpi', 'KPI Office', 'raker'], ['anggota', 'Anggota', 'admin']];
+  ['program', 'Program 2027', 'raker'], ['renstra', 'Renstra & Renja', 'raker'], ['goals', 'Goals 2027', 'raker'], ['kpi', 'KPI Office', 'raker'], ['buatorder', 'Buat Order', 'order'], ['ordermanual', 'Order Manual', 'order'], ['anggota', 'Anggota', 'admin']];
+ICON.buatorder = 'M12 2a10 10 0 100 20 10 10 0 000-20zm5 11h-4v4h-2v-4H7v-2h4V7h2v4h4v2z';
+ICON.ordermanual = 'M6 2h12a2 2 0 012 2v16a2 2 0 01-2 2H6a2 2 0 01-2-2V4a2 2 0 012-2zm2 5v2h8V7H8zm0 4v2h8v-2H8zm0 4v2h5v-2H8z';
 ICON.keuangan = 'M4 20h16v-2H4v2zm1-4h3v-5H5v5zm5 0h3V6h-3v10zm5 0h3V3h-3v13z';
 var TABS = ALL_TABS;
 var SUB = {
@@ -29,6 +31,8 @@ var SUB = {
   renstra: 'Renstra = rencana 1 tahun. Renja = rencana jangka panjang. Isi target yang disepakati dan tambahkan program atau sasaran baru.',
   goals: 'Enam goals perusahaan 2027: detail, teknis, PIC, waktu, langkah kerja, dan program pendukung setiap goal.',
   kpi: 'Persentase capaian KPI setiap jabatan. Skor = bobot × capaian; minimal 80% untuk insentif penuh. Semua orang bisa melihat capaian setiap divisi; kolom isian hanya untuk KPI jabatan Anda sendiri.',
+  buatorder: 'Catat order di luar aplikasi. Setelah disimpan, finance mengecek bukti bayarnya.',
+  ordermanual: 'Order yang dicatat admin 60 hari terakhir dan hasil cek finance.',
   anggota: 'Akun per divisi, peran admin, dan riwayat perubahan data.'
 };
 var STATUS = [['Belum mulai', 's-wait'], ['Berjalan', 's-run'], ['Selesai', 's-ok'], ['Tertunda', 's-bad']];
@@ -153,6 +157,12 @@ async function fetchRows() {
   }
   return out;
 }
+function hitungTabs() {
+  TABS = ALL_TABS.filter(function (t) { return (t[2] !== 'raker' || (D && (D.program.length || D.goals.length))) && (t[2] !== 'admin' || isAdmin()) && (t[2] !== 'order' || (KEUP && KEUP.admin)); });
+  if (!TABS.some(function (t) { return t[0] === TAB; })) TAB = TABS[0][0];
+  var tuju = location.hash.slice(1);
+  if (/^(buatorder|ordermanual)$/.test(tuju) && TABS.some(function (t) { return t[0] === tuju; })) { TAB = tuju; history.replaceState(null, '', location.pathname); }
+}
 async function load() {
   if (!SB || !ORG) return;
   try {
@@ -160,8 +170,7 @@ async function load() {
     var mm = await SB.from('ag_members').select('nama,jabatan,divisi,aktif').eq('org_id', ORG.org_id);
     PIC_LIST = (mm.data || []).filter(function (m) { return m.aktif; });
     D = data; D.user = USER; D.updatedAt = new Date().toISOString();
-    TABS = ALL_TABS.filter(function (t) { return (t[2] !== 'raker' || D.program.length || D.goals.length) && (t[2] !== 'admin' || isAdmin()); });
-    if (!TABS.some(function (t) { return t[0] === TAB; })) TAB = TABS[0][0];
+    hitungTabs();
     document.getElementById('upd').textContent = (USER ? USER.name + ' · ' : '') + 'diperbarui ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
     if (window.loadRem) await loadRem();
     render();
@@ -231,7 +240,7 @@ async function doLogin(ev) {
 async function doLogout() {
   if (window.stopEngine) stopEngine();
   await SB.auth.signOut();
-  ORG = null; ME = null; D = null; KEU = false; render(); showLogin('Anda sudah keluar.');
+  ORG = null; ME = null; D = null; KEU = false; KEUP = null; ORD = null; ORDERS = null; TAB = 'pengingat'; TABS = ALL_TABS.slice(1, 2); render(); showLogin('Anda sudah keluar.');
 }
 
 async function afterLogin(session) {
@@ -269,15 +278,20 @@ function renderNav() {
   TABS.forEach(function (t) {
     var b = el('button', { class: t[0] === TAB ? 'on' : '', onclick: function () { TAB = t[0]; render(); window.scrollTo(0, 0); } }, [svg(ICON[t[0]]), t[1]]);
     if (t[0] === 'pengingat' && window.dueCountToday) { var c = dueCountToday(); if (c) b.appendChild(el('span', { class: 'navbadge', text: String(c) })); }
+    if (t[0] === 'ordermanual') { var tl = ordDitolak(); if (tl) b.appendChild(el('span', { class: 'navbadge', title: 'Ditolak finance', text: String(tl) })); }
     if (t[0] === 'program' && D && isAdmin()) { var u = pendingStatus().length; if (u) b.appendChild(el('span', { class: 'navbadge', title: 'Usulan status menunggu persetujuan', text: String(u) })); }
     n.appendChild(b);
   });
   if (KEU) n.appendChild(el('button', { class: 'navkeu', onclick: function () { location.href = '../keuangan/'; } }, [svg(ICON.keuangan), 'Keuangan']));
 }
-// tombol Keuangan hanya untuk akun yang diberi akses finance/admin/pemilik
+// menu order untuk admin; tombol Keuangan hanya untuk finance & pemilik
 async function cekKeuangan() {
-  try { var r = await SB.rpc('keu_profil'); KEU = !!(r.data && (r.data.finance || r.data.admin)); } catch (e) { KEU = false; }
-  renderNav();
+  try { var r = await SB.rpc('keu_profil'); KEUP = r.data || null; } catch (e) { KEUP = null; }
+  KEU = !!(KEUP && KEUP.finance);
+  if (KEUP && KEUP.admin && TAB !== 'ordermanual') muatOrder().catch(function () {});
+  if (!D) return;                      // load() yang menyusun menu setelah data siap
+  var lama = TAB; hitungTabs();
+  if (TAB !== lama) render(); else renderNav();
 }
 function render() {
   renderNav();
@@ -286,7 +300,7 @@ function render() {
   document.getElementById('psub').textContent = SUB[TAB] || '';
   var app = document.getElementById('app'); app.innerHTML = '';
   if (!D) { app.appendChild(el('div', { class: 'loading', text: 'Memuat data…' })); return; }
-  var views = { ringkasan: vRingkasan, pengingat: vPengingat, jadwal: vJadwal, program: vProgram, p26: vP26, renstra: vRenstra, goals: vGoals, kpi: vKpi, anggota: vAnggota };
+  var views = { ringkasan: vRingkasan, pengingat: vPengingat, jadwal: vJadwal, program: vProgram, p26: vP26, renstra: vRenstra, goals: vGoals, kpi: vKpi, buatorder: vBuatOrder, ordermanual: vOrderManual, anggota: vAnggota };
   (views[TAB] || vPengingat)(app);
 }
 

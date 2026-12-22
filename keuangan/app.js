@@ -5,7 +5,7 @@
               (keu_jembatan -> jembatan_keuangan -> audit_order), jadi statusnya
               sama dengan menu Audit Order di Portal Office
      mc     : aplikasi MC Surabaya (Google Sheets lewat Apps Script)
-     manual : order yang dicatat admin di sini (tabel keu_manual)
+     manual : order yang dicatat admin di Agenda, menu Buat Order (tabel keu_manual)
    Database & login memakai Supabase Aventra Agenda (../agenda/config.json),
    jadi yang sudah masuk di Agenda langsung masuk di sini.
    Alamat & kunci Apps Script diambil dari database setelah login finance.
@@ -34,8 +34,6 @@ const lebar = () => matchMedia('(min-width:960px)').matches;
 const IK = {
   omzet: '<path d="M4 20h16"/><rect x="5" y="12" width="3.6" height="6" rx="1"/><rect x="10.2" y="7" width="3.6" height="11" rx="1"/><rect x="15.4" y="3.5" width="3.6" height="14.5" rx="1"/>',
   cek: '<path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/><path d="M8.8 12.2l2.2 2.2 4.3-4.6"/>',
-  buat: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
-  manual: '<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/>',
   atur: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c0-3.8 3.4-6.3 7.5-6.3s7.5 2.5 7.5 6.3z"/>',
   segar: '<path d="M20 11a8 8 0 00-14.9-3.5M4 4.5v3.9h3.9"/><path d="M4 13a8 8 0 0014.9 3.5M20 19.5v-3.9h-3.9"/>',
   balik: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
@@ -62,8 +60,7 @@ let AKU = null, HAL = '', MC = null, JALAN = 0, SIBUK = false;
 const D = { cek: [], omzet: [], galat: {} };
 const S = {
   st: 'menunggu', bisnis: '', q: '', pilih: null,
-  per: 'bulan', dari: '', sampai: '', dasar: 'disetujui',
-  stManual: '', form: null
+  per: 'bulan', dari: '', sampai: '', dasar: 'disetujui'
 };
 const BUKTI = new Map();
 const ST = { menunggu: 'Perlu dicek', belum: 'Belum ada bukti', ditolak: 'Ditolak', disetujui: 'Disetujui', batal: 'Batal' };
@@ -129,8 +126,8 @@ async function muat(diam) {
   SIBUK = true; tandaSegar();
   const coba = async (k, f) => { try { return await f(); } catch (e) { console.error(k, e); galat[k] = e.message; return null; } };
   const tugas = [coba('Order manual', async () => Promise.all([rpc('keu_manual_daftar', { p_dari: cek[0], p_sampai: cek[1] }),
-    AKU.finance ? rpc('keu_manual_daftar', { p_dari: om[0], p_sampai: om[1] }) : []]))];
-  if (AKU.finance) tugas.push(
+    rpc('keu_manual_daftar', { p_dari: om[0], p_sampai: om[1] })]))];
+  tugas.push(
     coba('Mahyra', () => Promise.all([rpc('keu_mahyra', { p_dari: cek[0], p_sampai: cek[1] }), rpc('keu_mahyra', { p_dari: om[0], p_sampai: om[1] })])),
     coba('Mesin Cuci', muatMc));
   const [man, mah, mc] = await Promise.all(tugas);
@@ -144,11 +141,11 @@ async function muat(diam) {
   const lamaTunggu = new Set(D.cek.filter(o => o.st === 'menunggu').map(kunci)), pernah = D.siap;
   D.cek = tandaiDobel(susun(0, cek, D.cek)); D.omzet = susun(1, om, D.omzet); D.galat = galat; D.siap = true;
   SIBUK = false;
-  if (pernah && AKU.finance) {
+  if (pernah) {
     const baru = D.cek.filter(o => o.st === 'menunggu' && !lamaTunggu.has(kunci(o))).length;
     if (baru && diam) pesan(baru + ' order baru perlu dicek');
   }
-  if (HAL !== 'buat' && HAL !== 'atur') gambar(); else { tandaSegar(); gambarMenu(); }
+  if (HAL !== 'atur') gambar(); else { tandaSegar(); gambarMenu(); }
 }
 const kunci = o => o.src + ':' + o.id;
 function tandaiDobel(a) {
@@ -164,14 +161,13 @@ const tandaSegar = () => { const b = $('#segar'); if (b) b.classList.toggle('jal
 
 /* ---------- rangka ---------- */
 function menu() {
-  return [AKU.finance && ['omzet', 'Omzet'], AKU.finance && ['cek', 'Cek Bayar'], AKU.admin && ['buat', 'Buat Order'],
-    AKU.admin && ['manual', 'Order Manual'], ['atur', AKU.pemilik ? 'Pengaturan' : 'Akun']].filter(Boolean);
+  return [['omzet', 'Omzet'], ['cek', 'Cek Bayar'], ['atur', AKU.pemilik ? 'Pengaturan' : 'Akun']];
 }
-const JUDUL = { omzet: 'Omzet', cek: 'Cek Pembayaran', buat: 'Buat Order', manual: 'Order Manual', atur: 'Pengaturan' };
+const JUDUL = { omzet: 'Omzet', cek: 'Cek Pembayaran', atur: 'Pengaturan' };
 function gambarMenu() {
-  const n = D.cek.filter(o => o.st === 'menunggu').length, t = D.cek.filter(o => o.src === 'manual' && o.st === 'ditolak').length;
+  const n = D.cek.filter(o => o.st === 'menunggu').length;
   const isi = menu().map(([k, l]) => {
-    const j = k === 'cek' ? n : k === 'manual' ? t : 0;
+    const j = k === 'cek' ? n : 0;
     return `<button data-hal="${k}" ${HAL === k ? 'aria-current="page"' : ''}>${ik(k)}<span>${l}</span>${j ? `<span class="lencana">${j > 99 ? '99+' : j}</span>` : ''}</button>`;
   }).join('');
   $('.bawah').innerHTML = isi;
@@ -187,10 +183,10 @@ function gambar() {
   if (!$('.rangka')) $('#akar').innerHTML = `<div class="rangka"><nav class="samping" aria-label="Menu"></nav><div>
     <header class="kepala"><div class="isi"><a class="bulat keagenda" href="../agenda/" aria-label="Kembali ke Agenda">${ik('balik')}</a><div class="judul"><b>KLINHOME INDONESIA</b><h1></h1></div><button class="bulat" id="segar" aria-label="Muat ulang data">${ik('segar')}</button></div></header><main></main></div></div>
     <nav class="bawah" aria-label="Menu"></nav>`;
-  $('.kepala h1').textContent = HAL === 'buat' && S.form?.id ? 'Ubah Order' : HAL === 'atur' && !AKU.pemilik ? 'Akun' : JUDUL[HAL];
+  $('.kepala h1').textContent = HAL === 'atur' && !AKU.pemilik ? 'Akun' : JUDUL[HAL];
   gambarMenu(); tandaSegar();
   const f = document.activeElement, id = f && f.id, pos = id === 'cari' ? f.selectionStart : 0;
-  ({ omzet: halOmzet, cek: halCek, buat: halBuat, manual: halManual, atur: halAtur })[HAL]();
+  ({ omzet: halOmzet, cek: halCek, atur: halAtur })[HAL]();
   if (id === 'cari' && $('#cari')) { $('#cari').focus(); $('#cari').setSelectionRange(pos, pos); }
 }
 const bannerGalat = () => Object.entries(D.galat).map(([k, v]) =>
@@ -278,8 +274,8 @@ const kartuOrder = o => `<button class="order" data-order="${esc(kunci(o))}" ari
   <span class="k">${esc((o.layanan || '').split('\n').join(', '))}</span>
   <span class="k">${tgl(o.tanggal)} · ${esc(o.nomor)}</span>
   <span class="t"><span class="tag"><i class="titik" style="background:${warna(o.bisnis)}"></i>${esc(bisnis(o.bisnis).nama)}${o.cabang ? ' ' + esc(o.cabang) : ''}</span><span class="tag ${o.st}">${ST[o.st]}</span>
-  ${o.src === 'manual' && HAL === 'cek' ? '<span class="tag">Manual</span>' : ''}${o.metode !== 'Transfer' ? `<span class="tag">${esc(o.metode)}</span>` : ''}${o.berubah ? '<span class="tag awas">Berubah setelah dicek</span>' : ''}${o.dobel ? '<span class="tag awas">Mungkin dobel</span>' : ''}</span></button>`;
-const chipSt = (a, k, aktif) => [...(k ? [] : [['', 'Semua']]), ...Object.entries(ST).filter(([s]) => s !== 'batal'), ...(k ? [['', 'Semua']] : [])]
+  ${o.src === 'manual' ? '<span class="tag">Manual</span>' : ''}${o.metode !== 'Transfer' ? `<span class="tag">${esc(o.metode)}</span>` : ''}${o.berubah ? '<span class="tag awas">Berubah setelah dicek</span>' : ''}${o.dobel ? '<span class="tag awas">Mungkin dobel</span>' : ''}</span></button>`;
+const chipSt = (a, aktif) => [...Object.entries(ST).filter(([s]) => s !== 'batal'), ['', 'Semua']]
   .map(([s, l]) => `<button class="chip" data-st="${s}" aria-pressed="${aktif === s}">${l}<b class="angka">${s ? a.filter(o => o.st === s).length : a.length}</b></button>`).join('');
 
 function daftarCek() {
@@ -291,7 +287,7 @@ function halCek() {
   const { dasar, tampil } = daftarCek();
   const po = D.cek.find(o => kunci(o) === S.pilih);
   $('main').innerHTML = bannerGalat() + `<div class="alat"><input class="cari" id="cari" type="search" placeholder="Cari nama, nomor order, nominal" aria-label="Cari order" value="${esc(S.q)}">
-    <div class="chip-b" role="group" aria-label="Status">${chipSt(dasar, 1, S.st)}</div>
+    <div class="chip-b" role="group" aria-label="Status">${chipSt(dasar, S.st)}</div>
     <div class="chip-b" role="group" aria-label="Bisnis"><button class="chip" data-bisnis="" aria-pressed="${!S.bisnis}">Semua bisnis</button>${AKU.bisnis.filter(b => b.aktif || D.cek.some(o => o.bisnis === b.id)).map(b => `<button class="chip" data-bisnis="${esc(b.id)}" aria-pressed="${S.bisnis === b.id}"><i class="titik" style="background:${warna(b.id)}"></i>${esc(b.nama)}</button>`).join('')}</div></div>
     <div class="dua-panel"><div class="daftar">${tampil.slice(0, 200).map(kartuOrder).join('') || kosong(S.st === 'menunggu' && !S.q ? 'Semua sudah dicek' : 'Tidak ada order', S.st === 'menunggu' && !S.q ? 'Order dengan bukti baru akan muncul di sini.' : 'Coba ubah status, bisnis, atau pencarian.')}
     ${tampil.length > 200 ? `<p class="pudar">Menampilkan 200 dari ${tampil.length} order. Persempit lewat pencarian.</p>` : ''}<p class="pudar" style="text-align:center">Order 60 hari terakhir dan yang akan datang</p></div>
@@ -300,27 +296,18 @@ function halCek() {
 }
 const kosong = (a, b) => `<div class="kosong"><b>${a}</b>${b}</div>`;
 
-function halManual() {
-  if (!D.siap) return $('main').innerHTML = memuat;
-  const a = D.cek.filter(o => o.src === 'manual' && cocok(o)), t = urut(a.filter(o => !S.stManual || o.st === S.stManual));
-  $('main').innerHTML = bannerGalat() + `<div class="alat"><input class="cari" id="cari" type="search" placeholder="Cari nama, nomor order, nominal" aria-label="Cari order" value="${esc(S.q)}">
-    <div class="chip-b" role="group" aria-label="Status">${chipSt(a, 0, S.stManual)}</div></div>
-    <div class="daftar" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))">${t.map(kartuOrder).join('')}</div>${t.length ? '' : kosong('Belum ada order', 'Order yang dicatat lewat Buat Order tampil di sini.')}`;
-}
-
 /* ---------- rincian + bukti ---------- */
 function isiRincian(wadah, o) {
-  const fin = HAL === 'cek' && AKU.finance, tanpa = !o.adaBukti && o.metode !== 'Tunai';
+  const tanpa = !o.adaBukti && o.metode !== 'Tunai';
   const wa = nomorWa(o.wa), baris = [
     ['Bisnis', bisnis(o.bisnis).nama + (o.cabang ? ' · ' + o.cabang : '')], ['Layanan', o.layanan], ['Tanggal', tgl(o.tanggal, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + (o.jam ? ' · ' + o.jam : '')],
     ['WhatsApp', o.wa, wa.length > 8 ? `<a href="https://wa.me/${wa}" target="_blank" rel="noopener">${esc(o.wa)}</a>` : ''], ['Alamat', o.alamat], ['Petugas', o.petugas], ['Dicatat oleh', o.admin], ['Catatan', o.catatan]];
   let kaki = '';
-  if (fin) {
+  {
     if (o.st === 'menunggu') kaki = `<button class="tbl garis m" data-aksi="tolak">Tolak</button><button class="tbl hijau lebih" data-aksi="setuju" ${tanpa && o.src !== 'mahyra' ? 'disabled' : ''}>Setujui</button>`;
     else if (o.st === 'belum') kaki = '<button class="tbl garis m" data-aksi="tolak">Tolak</button><button class="tbl hijau lebih" disabled>Menunggu bukti</button>';
     else if (o.st !== 'batal') kaki = `<button class="tbl garis" data-aksi="ulang">Batalkan keputusan</button>${o.st === 'ditolak' && !tanpa ? '<button class="tbl hijau" data-aksi="setuju">Setujui</button>' : ''}`;
-  } else if (AKU.admin && o.src === 'manual' && !['disetujui', 'batal'].includes(o.st))
-    kaki = '<button class="tbl garis m" data-aksi="batal">Batalkan order</button><button class="tbl lebih" data-aksi="ubah">Ubah / unggah bukti</button>';
+  }
   wadah.innerHTML = `<header><div><span class="pudar angka">${esc(o.nomor)}</span><h2>${esc(o.nama)}</h2></div><span class="tag ${o.st}" style="margin-top:9px">${ST[o.st]}</span><button class="tutup" data-tutup aria-label="Tutup">${ik('x', 20)}</button></header>
     <div class="gulir">
       <div class="nominal"><b class="angka">${rp(o.total)}</b><span>${esc(o.metode)}${o.rekening && o.rekening !== o.metode ? '<br>' + esc(o.rekening) : ''}</span></div>
@@ -379,15 +366,12 @@ function tanya({ judul, teks, tombol, merah, isian }) {
   });
 }
 async function aksi(apa, o, b) {
-  if (apa === 'ubah') { tutup(); S.form = { ...o, baru: false }; return buka('buat'); }
   let catatan = null;
   if (apa === 'tolak' && !(catatan = await tanya({ judul: 'Tolak pembayaran', teks: o.nama + ' · ' + rp(o.total), tombol: 'Tolak', merah: 1, isian: 1 }))) return;
-  if (apa === 'batal' && !await tanya({ judul: 'Batalkan order ini?', teks: `${o.nomor} atas nama ${o.nama} tidak akan dihitung lagi.`, tombol: 'Batalkan order', merah: 1 })) return;
   if (apa === 'ulang' && !await tanya({ judul: 'Batalkan keputusan?', teks: 'Order kembali ke Perlu dicek' + (o.st === 'disetujui' ? ' dan keluar dari omzet disetujui.' : '.'), tombol: 'Batalkan keputusan' })) return;
   b.disabled = true;
   try {
-    if (apa === 'batal') await rpc('keu_manual_batal', { p_id: o.id });
-    else {
+    {
       const p = { setuju: 'disetujui', tolak: 'ditolak', ulang: 'belum' }[apa];
       if (o.src === 'mahyra') await rpc('keu_putus_mahyra', { p_id: o.id, p_keputusan: p, p_nominal: o.total, p_catatan: catatan });
       else if (o.src === 'mc') await rpc('keu_putus_mc', { p_ref: o.id, p_keputusan: p, p_nominal: o.total, p_bukti: o.bukti, p_catatan: catatan });
@@ -400,78 +384,9 @@ async function aksi(apa, o, b) {
     const a = daftarCek().tampil, i = a.findIndex(x => kunci(x) === kunci(o)); lanjut = a[i + 1] || a[i - 1] || null;
   }
   tutup(); S.pilih = lanjut && kunci(lanjut);
-  pesan({ setuju: 'Disetujui dan masuk omzet', tolak: 'Pembayaran ditolak', ulang: 'Keputusan dibatalkan', batal: 'Order dibatalkan' }[apa]);
+  pesan({ setuju: 'Disetujui dan masuk omzet', tolak: 'Pembayaran ditolak', ulang: 'Keputusan dibatalkan' }[apa]);
   await muat();
   if (lanjut && !lebar() && HAL === 'cek') bukaOrder(kunci(lanjut));
-}
-
-/* ---------- BUAT ORDER ---------- */
-const REK = ['BCA', 'Mandiri'];
-function halBuat() {
-  const f = S.form || (S.form = { baru: true, bisnis: '', tanggal: hariIni(), metode: 'Transfer', rekening: 'BCA' });
-  const aktif = AKU.bisnis.filter(b => b.aktif || b.id === f.bisnis);
-  $('main').innerHTML = `<form class="form" novalidate>
-    ${f.st === 'ditolak' ? `<div class="galat">Ditolak finance: ${esc(f.alasan)}</div>` : ''}
-    <div class="isian" style="margin-bottom:0"><span>Untuk bisnis</span></div><div class="pilih-b" role="group" aria-label="Untuk bisnis">${aktif.map(b => `<button type="button" data-fb="${esc(b.id)}" aria-pressed="${f.bisnis === b.id}"><i class="titik" style="background:${warna(b.id)}"></i>${esc(b.nama)}</button>`).join('')}</div>
-    <div class="galat awas" id="infoB" hidden></div>
-    <label class="isian"><span>Nama pelanggan</span><input name="nama" autocomplete="off" value="${esc(f.nama)}"></label>
-    <div class="dua"><label class="isian"><span>No. WhatsApp</span><input name="wa" type="tel" autocomplete="off" value="${esc(f.wa)}"></label>
-    <label class="isian"><span>Tanggal order</span><input name="tanggal" type="date" value="${esc(f.tanggal)}"></label></div>
-    <label class="isian"><span>Layanan / barang</span><input name="layanan" autocomplete="off" value="${esc(f.layanan)}"></label>
-    <label class="isian"><span>Total (Rp)</span><input name="total" class="angka" inputmode="numeric" autocomplete="off" value="${f.total ? f.total.toLocaleString('id-ID') : ''}"></label>
-    <div class="isian" style="margin-bottom:0"><span>Pembayaran</span></div><div class="segmen" role="group" aria-label="Pembayaran">${['Transfer', 'QRIS', 'Tunai'].map(m => `<button type="button" data-fm="${m}" aria-pressed="${f.metode === m}">${m}</button>`).join('')}</div>
-    <label class="isian" id="barRek" ${f.metode === 'Transfer' ? '' : 'hidden'}><span>Masuk ke rekening</span><select name="rekening">${REK.map(r => `<option ${f.rekening === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
-    <div class="isian" style="margin-bottom:0"><span id="lblBukti"></span></div><label class="unggah"><input type="file" accept="image/*" name="berkas"><span id="pratinjau"></span></label>
-    <label class="isian"><span>Catatan</span><textarea name="catatan">${esc(f.catatan)}</textarea></label>
-    <button class="tbl penuh" id="simpan">${f.id ? 'Simpan perubahan' : 'Simpan order'}</button>
-    ${f.id ? '<button type="button" class="tbl garis penuh" id="urung" style="margin-top:10px">Tidak jadi mengubah</button>' : ''}</form>`;
-  const F = $('.form'), info = () => {
-    const i = $('#infoB'), t = { mahyra: 'Hanya untuk order yang tidak dicatat di ERP Mahyra. Order di ERP sudah masuk finance otomatis.', mc: 'Hanya untuk order yang tidak dicatat di aplikasi MC. Order di aplikasi MC sudah masuk finance otomatis.' }[f.bisnis];
-    i.hidden = !t; i.textContent = t || ''; $('#lblBukti').textContent = f.metode === 'Tunai' ? 'Bukti (boleh kosong)' : 'Bukti pembayaran';
-  }, gambarBukti = src => { const p = $('#pratinjau'); p.textContent = src ? '' : 'Pilih foto bukti'; if (src) { const i = new Image(); i.src = src; i.alt = 'Bukti pembayaran, ketuk untuk mengganti'; p.append(i); } };
-  info(); gambarBukti(f.buktiBaru);
-  if (!f.buktiBaru && f.adaBukti) rpc('keu_bukti_manual', { p_id: f.id }).then(b => { if (S.form === f && !f.buktiBaru) gambarBukti(b); }).catch(() => $('#pratinjau').textContent = 'Bukti sudah ada. Ketuk untuk mengganti');
-  F.oninput = e => {
-    const n = e.target.name; if (!n || n === 'berkas') return;
-    if (n === 'total') { f.total = angka(e.target.value); e.target.value = f.total ? f.total.toLocaleString('id-ID') : ''; } else f[n] = e.target.value;
-  };
-  F.onclick = e => {
-    const b = e.target.closest('[data-fb],[data-fm]'); if (!b) return;
-    if (b.dataset.fb) { f.bisnis = b.dataset.fb; F.querySelectorAll('[data-fb]').forEach(x => x.setAttribute('aria-pressed', x === b)); }
-    else { f.metode = b.dataset.fm; F.querySelectorAll('[data-fm]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#barRek').hidden = f.metode !== 'Transfer'; }
-    info();
-  };
-  F.berkas.onchange = async e => { const b = e.target.files[0]; if (!b) return; try { f.buktiBaru = await kecilkan(b); if (S.form === f) gambarBukti(f.buktiBaru); } catch (_) { pesan('File itu bukan gambar yang bisa dibaca', 1); } };
-  if (f.id) $('#urung').onclick = () => { S.form = null; buka('manual'); };
-  F.onsubmit = e => { e.preventDefault(); simpanOrder(f); };
-}
-function kecilkan(file) {
-  return new Promise((ok, no) => {
-    const u = URL.createObjectURL(file), i = new Image();
-    i.onload = () => { const k = Math.min(1, 1400 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .72)); };
-    i.onerror = () => { URL.revokeObjectURL(u); no(); }; i.src = u;
-  });
-}
-async function simpanOrder(f, abaikan) {
-  const F = $('.form'), kurang = (t, n) => { pesan(t, 1); if (n) F[n].focus(); };
-  if (!f.bisnis) return kurang('Pilih bisnisnya dulu');
-  if (!(f.nama || '').trim()) return kurang('Isi nama pelanggan', 'nama');
-  if (!f.tanggal) return kurang('Isi tanggal order', 'tanggal');
-  if (!(f.layanan || '').trim()) return kurang('Isi layanan atau barangnya', 'layanan');
-  if (!f.total) return kurang('Isi totalnya', 'total');
-  const b = $('#simpan'), l = b.textContent; b.disabled = true; b.textContent = 'Menyimpan…';
-  try {
-    const d = { id: f.id || '', bisnis_id: f.bisnis, tanggal: f.tanggal, nama: f.nama, wa: f.wa || '', layanan: f.layanan, total: f.total, metode: f.metode, rekening: f.metode === 'Transfer' ? f.rekening || 'BCA' : '', catatan: f.catatan || '', abaikan_dobel: !!abaikan };
-    if (f.buktiBaru) d.bukti = f.buktiBaru;
-    const h = await rpc('keu_manual_simpan', { d });
-    if (h.dobel) {
-      b.disabled = false; b.textContent = l;
-      if (await tanya({ judul: 'Order ini mungkin sudah ada', teks: `${h.dobel} punya nama, tanggal, dan total yang sama.`, tombol: 'Tetap simpan' })) return simpanOrder(f, true);
-      return;
-    }
-    S.form = null; S.stManual = ''; pesan(h.nomor + ' tersimpan' + (f.buktiBaru || f.adaBukti || f.metode === 'Tunai' ? ' dan masuk ke finance' : '. Bukti belum ada'));
-    buka('manual'); await muat();
-  } catch (e) { pesan(e.message, 1); b.disabled = false; b.textContent = l; }
 }
 
 /* ---------- PENGATURAN ---------- */
@@ -480,7 +395,7 @@ async function halAtur() {
       ${['mahyra', 'mc'].includes(b.id) ? '<span class="pudar">Otomatis + manual</span>' : `<label class="cek"><input type="checkbox" data-baktif="${esc(b.id)}" ${b.aktif ? 'checked' : ''}>Aktif</label>`}</div>`).join('')}
       <form id="fBisnis" style="display:flex;gap:10px;margin-top:12px"><input class="cari" name="nama" placeholder="Nama bisnis baru" aria-label="Nama bisnis baru" autocomplete="off"><button class="tbl">Tambah</button></form></section>
     <section class="kartu"><h2>Akses anggota Agenda</h2><div id="akses">${memuat}</div></section>` : ''}
-    <section class="kartu"><div class="baris"><div><b>${esc(AKU.nama)}</b><div class="pudar">${[AKU.pemilik && 'Owner', !AKU.pemilik && AKU.finance && 'Finance', !AKU.pemilik && AKU.admin && 'Admin'].filter(Boolean).join(' · ')}</div></div></div>
+    <section class="kartu"><div class="baris"><div><b>${esc(AKU.nama)}</b><div class="pudar">${[AKU.pemilik && 'Owner', !AKU.pemilik && AKU.finance && 'Finance'].filter(Boolean).join(' · ')}</div></div></div>
     <button class="tbl merah penuh" id="keluar" style="margin-top:8px">Keluar</button></section></div>`;
   $('#keluar').onclick = async () => { await sb.auth.signOut({ scope: 'local' }); location.reload(); };
   if (!AKU.pemilik) return;
@@ -491,8 +406,8 @@ async function halAtur() {
   try {
     const a = await rpc('keu_akses_daftar'); if (!el.isConnected) return;
     el.innerHTML = a.map(k => `<div class="baris" data-k="${esc(k.id)}"><div><b>${esc(k.nama)}</b><div class="pudar">${esc(k.jabatan || '-')}${k.punya_akun ? '' : ' · belum punya akun login'}</div></div>${k.pemilik ? '<span class="tag">Owner, akses penuh</span>'
-      : `<label class="cek"><input type="checkbox" name="finance" ${k.finance ? 'checked' : ''}>Finance</label><label class="cek"><input type="checkbox" name="admin" ${k.admin ? 'checked' : ''}>Admin</label>`}</div>`).join('');
-    el.onchange = async e => { const r = e.target.closest('[data-k]'); try { await rpc('keu_akses_simpan', { p_email: r.dataset.k, p_finance: $('[name=finance]', r).checked, p_admin: $('[name=admin]', r).checked }); pesan('Akses disimpan'); } catch (x) { e.target.checked = !e.target.checked; pesan(x.message, 1); } };
+      : `<label class="cek"><input type="checkbox" name="finance" ${k.finance ? 'checked' : ''}>Finance</label><label class="cek"><input type="checkbox" name="admin" ${k.admin || k.admin_agenda ? 'checked' : ''} ${k.admin_agenda ? 'disabled title="Admin Agenda otomatis bisa membuat order"' : ''}>Buat order</label>`}</div>`).join('');
+    el.onchange = async e => { const r = e.target.closest('[data-k]'); try { await rpc('keu_akses_simpan', { p_email: r.dataset.k, p_finance: $('[name=finance]', r).checked, p_admin: $('[name=admin]', r).checked && !$('[name=admin]', r).disabled }); pesan('Akses disimpan'); } catch (x) { e.target.checked = !e.target.checked; pesan(x.message, 1); } };
   } catch (e) { el.innerHTML = `<div class="galat">${esc(e.message)}</div>`; }
 }
 
@@ -510,12 +425,12 @@ function gantiPeriode() { D.siap = false; gambar(); muat(); }
 document.addEventListener('click', e => {
   const t = s => e.target.closest(s); let b;
   if (t('[data-tutup]') || e.target.matches('#lapis .tirai')) { tutup(); if (t('.panel')) { S.pilih = null; halCek(); } return; }
-  if (b = t('[data-hal]')) { if (b.dataset.hal === 'buat' && S.form?.id) S.form = null; return buka(b.dataset.hal); }
+  if (b = t('[data-hal]')) return buka(b.dataset.hal);
   if (t('#segar')) return muat();
   if (b = t('[data-order]')) return bukaOrder(b.dataset.order);
   if (b = t('[data-per]')) { if (b.dataset.per === 'pilih') return pilihTanggal(); S.per = b.dataset.per; return gantiPeriode(); }
   if (b = t('[data-dasar]')) { S.dasar = b.dataset.dasar; return halOmzet(); }
-  if (b = t('[data-st]')) { if (HAL === 'cek') { S.st = b.dataset.st; S.pilih = null; } else S.stManual = b.dataset.st; return gambar(); }
+  if (b = t('[data-st]')) { S.st = b.dataset.st; S.pilih = null; return gambar(); }
   if (b = t('[data-bisnis]')) { S.bisnis = b.dataset.bisnis; S.pilih = null; return gambar(); }
 });
 document.addEventListener('input', e => { if (e.target.id === 'cari') { S.q = e.target.value.trim(); gambar(); } });
@@ -551,14 +466,14 @@ async function mulai() {
     }
     const { data: { session } } = await sb.auth.getSession(); if (!session) return halMasuk();
     const p = await rpc('keu_profil');
-    if (!p || !(p.finance || p.admin)) return halTanpaAkses('Akun ini belum diberi akses Finance atau Admin. Minta owner mengaktifkannya di Pengaturan.');
+    if (!p || !p.finance) return halTanpaAkses(p && p.admin ? 'Halaman ini khusus finance. Menu Buat Order dan Order Manual ada di Agenda.' : 'Akun ini belum diberi akses Finance. Minta owner mengaktifkannya di Pengaturan.', p && p.admin);
     AKU = p; buka(location.hash.slice(1)); muat();
   } catch (e) { halTanpaAkses(e.message); }
 }
-function halTanpaAkses(t) {
-  $('#akar').innerHTML = `<div class="masuk"><form><h1>Belum bisa dibuka</h1><div class="galat">${esc(t)}</div><button class="tbl penuh">Coba lagi</button><button type="button" class="tbl garis penuh" style="margin-top:10px">Ganti akun</button></form></div>`;
+function halTanpaAkses(t, order) {
+  $('#akar').innerHTML = `<div class="masuk"><form><h1>Belum bisa dibuka</h1><div class="galat">${esc(t)}</div>${order ? '<a class="tbl penuh" href="../agenda/#buatorder">Buka Buat Order</a>' : '<button class="tbl penuh">Coba lagi</button>'}<button type="button" class="tbl garis penuh" style="margin-top:10px">Ganti akun</button></form></div>`;
   $('form').onsubmit = e => { e.preventDefault(); location.reload(); };
-  $('.garis').onclick = async () => { await sb.auth.signOut({ scope: 'local' }); halMasuk(); };
+  $('button.garis').onclick = async () => { await sb.auth.signOut({ scope: 'local' }); halMasuk(); };
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 mulai();

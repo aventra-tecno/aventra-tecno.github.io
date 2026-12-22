@@ -1,8 +1,8 @@
 // Aventra Keuangan: selalu ambil versi terbaru, simpanan hanya dipakai saat offline.
 // Data order (Supabase & Apps Script) tidak pernah disimpan di sini.
-const CACHE = 'keuangan-v1.2.0';
+const CACHE = 'keuangan-v1.3.0';
 // Login & alamat database dibaca dari /agenda/config.json (tidak disimpan di sini).
-const SHELL = ['./', 'app.css?v=1.2.0', 'app.js?v=1.2.0', 'manifest.webmanifest', 'icon-192.png'];
+const SHELL = ['./', 'app.css?v=1.3.0', 'app.js?v=1.3.0', 'manifest.webmanifest', 'icon-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
   .then(k => Promise.all(k.filter(x => x.startsWith('keuangan-') && x !== CACHE).map(x => caches.delete(x))))

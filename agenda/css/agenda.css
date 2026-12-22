@@ -165,3 +165,24 @@ b, strong { font-weight: 600; }
 .tgtpick { margin-top: 2px; }
 .tgtpick button { font-size: 12.5px; padding: 6px 12px; }
 .tgtpick button.mine:not(.on) { border-color: #D4B57A; }
+
+/* v1.8.0: Buat Order & Order Manual (admin) */
+.ordform { max-width: 680px; }
+.ordform .field { display: block; }
+.ordform input[type=tel] { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; font-size: 13.5px; background: #fff; color: var(--text); }
+.ordform input, .ordform select { min-height: 42px; }
+.ordform textarea { min-height: 76px; resize: vertical; }
+.ordpick { margin-top: 5px; }
+.ordpick button { min-height: 42px; padding: 8px 18px; border-radius: 12px; font-size: 13.5px; }
+.ordunggah { display: grid; place-items: center; min-height: 104px; margin-top: 5px; border: 2px dashed #C9CCDA; border-radius: 14px; background: #FAFAFD; color: var(--navy); font-weight: 600; font-size: 13.5px; cursor: pointer; overflow: hidden; text-align: center; }
+.ordunggah:focus-within { outline: 3px solid rgba(127,132,194,.5); }
+.ordunggah input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; }
+.ordunggah img { display: block; max-width: 100%; max-height: 300px; }
+.ordcards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.ordcards .title { overflow-wrap: anywhere; margin-bottom: 2px; }
+.ordcards .off { opacity: .6; }
+.ordcards .head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
+.ordtotal { font-size: 22px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; margin: 2px 0; }
+.ordbukti { text-align: center; color: var(--mute); }
+.ordbukti img { max-width: 100%; border-radius: 10px; }
+@media (max-width: 900px) { .ordform input, .ordform select, .ordform textarea, .ordform input[type=tel] { font-size: 16px; } .ordform .btn.gold { flex: 1 1 100%; min-height: 48px; } }

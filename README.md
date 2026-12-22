@@ -21,7 +21,7 @@ Database: Supabase Mahyra (anon/publishable key saja di HTML). Service worker `m
 Pindahan dari mahyrarelaksia.com (landing page tetap di sana). Skrip SQL & Edge Function tidak ditaruh di repo publik ini.
 
 ## Aventra Keuangan (`/keuangan/`)
-Finance & admin untuk semua bisnis: cek bukti transfer, approve, omzet per bisnis dan total, serta order manual.
+Finance & admin untuk semua bisnis: cek bukti transfer, approve, omzet per bisnis dan total. Order manual dicatat admin di `/agenda/` (menu Buat Order & Order Manual, `agenda/js/order.js`).
 Login & database memakai Supabase Agenda (`agenda/config.json`, tabel berawalan `keu_`); tombolnya muncul di menu `/agenda/` untuk akun yang diberi akses.
 Sumber order: ERP Mahyra (lewat penghubung antar database, `jembatan_keuangan` di Supabase Mahyra), aplikasi MC Surabaya (Apps Script), dan order manual (`keu_manual`).
 Kunci penghubung & Apps Script tersimpan di database. Skrip SQL tidak ditaruh di repo publik ini.

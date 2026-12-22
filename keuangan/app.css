@@ -151,18 +151,7 @@ details summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--utama)
 .zoom img{max-width:100%;display:block}
 .zoom .tutup{position:fixed;right:16px;top:calc(16px + var(--atas));z-index:2}
 
-/* form order */
-.form{max-width:620px;margin:auto}
-.pilih-b{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:16px}
-.pilih-b button{min-height:62px;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--garis);font-weight:700;text-align:left;padding:10px 14px;display:flex;align-items:center;gap:10px}
-.pilih-b button[aria-pressed=true]{background:var(--utama-lembut);box-shadow:inset 0 0 0 2.5px var(--utama)}
-.segmen{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
-.segmen button{min-height:46px;border-radius:13px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--garis);font-weight:700;font-size:14px}
-.segmen button[aria-pressed=true]{background:var(--utama);color:#fff;box-shadow:none}
-.unggah{display:grid;place-items:center;gap:4px;min-height:120px;border-radius:16px;border:2px dashed #B5CBD8;background:#F7FAFC;font-weight:700;color:var(--utama);cursor:pointer;margin-bottom:14px;overflow:hidden;text-align:center}
-.unggah img{max-height:300px;max-width:100%;display:block}
-.unggah:focus-within{outline:3px solid #6BB7E0}
-.unggah input{position:absolute;opacity:0;width:1px;height:1px}
+/* pengaturan */
 .baris{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--garis)}
 .baris:last-child{border:0}.baris>div:first-child,.baris .u{flex:1;min-width:0}
 .cek{display:inline-flex;gap:7px;align-items:center;min-height:44px;font-size:13.5px;font-weight:600}
