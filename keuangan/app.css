@@ -54,7 +54,7 @@ svg{flex:none}
 .masuk{min-height:100dvh;display:grid;place-items:center;padding:24px;background:var(--grad)}
 .masuk form{width:100%;max-width:400px;background:#fff;border-radius:26px;padding:28px 24px}
 .masuk img{width:60px;height:60px;border-radius:16px;margin-bottom:14px;display:block}
-.masuk h1{font-size:24px;letter-spacing:-.02em;margin-bottom:20px}
+.masuk h1{font-size:24px;letter-spacing:-.01em}.masuk .sub{color:var(--pudar);font-weight:600;margin-bottom:20px}.masuk h1+.galat{margin-top:16px}
 
 /* rangka */
 .kepala{background:var(--grad);color:#fff;padding:calc(14px + var(--atas)) 18px 16px;position:relative;overflow:hidden}
@@ -62,7 +62,8 @@ svg{flex:none}
 .kepala::before{width:190px;height:190px;right:-60px;top:-90px}
 .kepala::after{width:120px;height:120px;right:90px;bottom:-85px}
 .kepala .isi{display:flex;align-items:center;gap:12px;max-width:1180px;margin:auto;position:relative;z-index:1}
-.kepala h1{font-size:21px;letter-spacing:-.02em;flex:1}
+.kepala .judul{flex:1;min-width:0}.kepala .judul b{display:block;font-size:18px;font-weight:800;letter-spacing:.02em;line-height:1.2}
+.kepala h1{font-size:14px;font-weight:600;opacity:.92}
 .kepala small{display:block;font-size:12.5px;font-weight:500;opacity:.85;letter-spacing:0}
 .bulat{width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.14);display:grid;place-items:center;color:#fff}
 .bulat.jalan svg{animation:putar .8s linear infinite}
@@ -175,7 +176,8 @@ details summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--utama)
   .rangka{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
   .samping{display:flex;flex-direction:column;gap:5px;background:linear-gradient(180deg,#174A84,#17709A 60%,#1C9A93);color:#fff;padding:22px 14px;position:sticky;top:0;height:100vh;overflow:hidden}
   .samping::after{width:240px;height:240px;left:-80px;bottom:-90px}
-  .samping .merek{display:flex;gap:11px;align-items:center;font-weight:800;font-size:17px;padding:0 6px 20px}
+  .samping .merek{display:flex;gap:11px;align-items:center;font-weight:800;font-size:15.5px;line-height:1.2;padding:0 6px 20px}
+  .samping .merek small{display:block;font-size:12.5px;font-weight:600;opacity:.85;margin-top:3px}
   .samping .merek img{width:40px;height:40px;border-radius:12px}
   .samping button{display:flex;align-items:center;gap:12px;min-height:47px;border-radius:13px;padding:0 14px;font-weight:600;color:rgba(255,255,255,.88);position:relative;z-index:1}
   .samping button[aria-current=page]{background:#fff;color:#134B7C}
@@ -185,7 +187,7 @@ details summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--utama)
   .samping .akun{padding:10px 14px;font-size:13px;position:relative;z-index:1}
   .bawah{display:none}
   .kepala{background:none;color:var(--tinta);padding:24px 28px 6px}
-  .kepala::before,.kepala::after{display:none}.kepala h1{font-size:26px}
+  .kepala::before,.kepala::after{display:none}.kepala .judul b{font-size:26px;letter-spacing:0}.kepala h1{font-size:16px;color:var(--pudar);opacity:1}
   .kepala .bulat{background:#fff;color:var(--tinta);box-shadow:inset 0 0 0 1.5px var(--garis)}
   main{padding:12px 28px 50px}
   .chip-b{margin:0;padding:2px 0;flex-wrap:wrap}

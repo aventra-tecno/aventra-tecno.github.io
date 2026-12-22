@@ -175,7 +175,7 @@ function gambarMenu() {
     return `<button data-hal="${k}" ${HAL === k ? 'aria-current="page"' : ''}>${ik(k)}<span>${l}</span>${j ? `<span class="lencana">${j > 99 ? '99+' : j}</span>` : ''}</button>`;
   }).join('');
   $('.bawah').innerHTML = isi;
-  $('.samping').innerHTML = `<div class="merek"><img src="icon-192.png" alt="">Keuangan</div>${isi}<a class="balik" href="../agenda/">${ik('balik')}<span>Kembali ke Agenda</span></a><div class="akun">${esc(AKU.nama)}</div>`;
+  $('.samping').innerHTML = `<div class="merek"><img src="icon-192.png" alt=""><span>KLINHOME INDONESIA<small>Keuangan</small></span></div>${isi}<a class="balik" href="../agenda/">${ik('balik')}<span>Kembali ke Agenda</span></a><div class="akun">${esc(AKU.nama)}</div>`;
 }
 function buka(hal) {
   if (!menu().some(m => m[0] === hal)) hal = menu()[0][0];
@@ -185,7 +185,7 @@ function buka(hal) {
 }
 function gambar() {
   if (!$('.rangka')) $('#akar').innerHTML = `<div class="rangka"><nav class="samping" aria-label="Menu"></nav><div>
-    <header class="kepala"><div class="isi"><a class="bulat keagenda" href="../agenda/" aria-label="Kembali ke Agenda">${ik('balik')}</a><h1></h1><button class="bulat" id="segar" aria-label="Muat ulang data">${ik('segar')}</button></div></header><main></main></div></div>
+    <header class="kepala"><div class="isi"><a class="bulat keagenda" href="../agenda/" aria-label="Kembali ke Agenda">${ik('balik')}</a><div class="judul"><b>KLINHOME INDONESIA</b><h1></h1></div><button class="bulat" id="segar" aria-label="Muat ulang data">${ik('segar')}</button></div></header><main></main></div></div>
     <nav class="bawah" aria-label="Menu"></nav>`;
   $('.kepala h1').textContent = HAL === 'buat' && S.form?.id ? 'Ubah Order' : HAL === 'atur' && !AKU.pemilik ? 'Akun' : JUDUL[HAL];
   gambarMenu(); tandaSegar();
@@ -532,7 +532,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) terse
 
 /* ---------- masuk ---------- */
 function halMasuk(galat) {
-  $('#akar').innerHTML = `<div class="masuk"><form><img src="icon-192.png" alt=""><h1>Aventra Keuangan</h1>${galat ? `<div class="galat" role="alert">${esc(galat)}</div>` : ''}
+  $('#akar').innerHTML = `<div class="masuk"><form><img src="icon-192.png" alt=""><h1>KLINHOME INDONESIA</h1><p class="sub">Keuangan</p>${galat ? `<div class="galat" role="alert">${esc(galat)}</div>` : ''}
     <label class="isian"><span>Email akun Agenda</span><input name="email" type="email" autocomplete="username" required></label><label class="isian"><span>Kata sandi</span><input name="sandi" type="password" autocomplete="current-password" required></label>
     <button class="tbl penuh">Masuk</button><a class="tbl garis penuh" style="margin-top:10px" href="../agenda/">Buka Agenda</a></form></div>`;
   $('form').onsubmit = async e => {
