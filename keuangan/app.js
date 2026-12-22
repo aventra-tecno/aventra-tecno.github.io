@@ -1,16 +1,17 @@
 /* =====================================================================
    AVENTRA KEUANGAN — app.aventra.id/keuangan
    Sumber order:
-     mahyra : ERP Mahyra (Supabase, tabel pesanan) — approve lewat audit_order,
-              jadi statusnya sama dengan menu Audit Order di Portal Office
+     mahyra : ERP Mahyra — dibaca & di-approve lewat penghubung antar database
+              (keu_jembatan -> jembatan_keuangan -> audit_order), jadi statusnya
+              sama dengan menu Audit Order di Portal Office
      mc     : aplikasi MC Surabaya (Google Sheets lewat Apps Script)
      manual : order yang dicatat admin di sini (tabel keu_manual)
+   Database & login memakai Supabase Aventra Agenda (../agenda/config.json),
+   jadi yang sudah masuk di Agenda langsung masuk di sini.
    Alamat & kunci Apps Script diambil dari database setelah login finance.
    ===================================================================== */
 'use strict';
-const SB_URL = 'https://jhkidgjeaxqzuyctxlbi.supabase.co';
-const SB_KEY = 'sb_publishable_T10nHuCNq8dEv2xjmEenGg_bA_n_17P';
-const sb = supabase.createClient(SB_URL, SB_KEY);
+let sb = null;
 
 /* ---------- utilitas ---------- */
 const $ = (s, a = document) => a.querySelector(s);
@@ -37,6 +38,7 @@ const IK = {
   manual: '<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/>',
   atur: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c0-3.8 3.4-6.3 7.5-6.3s7.5 2.5 7.5 6.3z"/>',
   segar: '<path d="M20 11a8 8 0 00-14.9-3.5M4 4.5v3.9h3.9"/><path d="M4 13a8 8 0 0014.9 3.5M20 19.5v-3.9h-3.9"/>',
+  balik: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>'
 };
 const ik = (n, u = 22) => `<svg viewBox="0 0 24 24" width="${u}" height="${u}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IK[n]}</svg>`;
@@ -49,7 +51,7 @@ function pesan(t, buruk) {
 async function rpc(nama, isi) {
   const { data, error } = await sb.rpc(nama, isi);
   if (error) {
-    if (error.code === 'PGRST202') throw new Error('Database keuangan belum dipasang. Jalankan file SQL di Supabase Mahyra dulu.');
+    if (error.code === 'PGRST202') throw new Error('Database keuangan belum dipasang. Jalankan 1_AGENDA_keuangan.sql di Supabase Agenda dulu.');
     throw new Error(/fetch/i.test(error.message) ? 'Tidak ada koneksi internet' : error.message);
   }
   return data;
@@ -173,7 +175,7 @@ function gambarMenu() {
     return `<button data-hal="${k}" ${HAL === k ? 'aria-current="page"' : ''}>${ik(k)}<span>${l}</span>${j ? `<span class="lencana">${j > 99 ? '99+' : j}</span>` : ''}</button>`;
   }).join('');
   $('.bawah').innerHTML = isi;
-  $('.samping').innerHTML = `<div class="merek"><img src="icon-192.png" alt="">Keuangan</div>${isi}<div class="akun">${esc(AKU.nama)}</div>`;
+  $('.samping').innerHTML = `<div class="merek"><img src="icon-192.png" alt="">Keuangan</div>${isi}<a class="balik" href="../agenda/">${ik('balik')}<span>Kembali ke Agenda</span></a><div class="akun">${esc(AKU.nama)}</div>`;
 }
 function buka(hal) {
   if (!menu().some(m => m[0] === hal)) hal = menu()[0][0];
@@ -183,7 +185,7 @@ function buka(hal) {
 }
 function gambar() {
   if (!$('.rangka')) $('#akar').innerHTML = `<div class="rangka"><nav class="samping" aria-label="Menu"></nav><div>
-    <header class="kepala"><div class="isi"><h1></h1><button class="bulat" id="segar" aria-label="Muat ulang data">${ik('segar')}</button></div></header><main></main></div></div>
+    <header class="kepala"><div class="isi"><a class="bulat keagenda" href="../agenda/" aria-label="Kembali ke Agenda">${ik('balik')}</a><h1></h1><button class="bulat" id="segar" aria-label="Muat ulang data">${ik('segar')}</button></div></header><main></main></div></div>
     <nav class="bawah" aria-label="Menu"></nav>`;
   $('.kepala h1').textContent = HAL === 'buat' && S.form?.id ? 'Ubah Order' : HAL === 'atur' && !AKU.pemilik ? 'Akun' : JUDUL[HAL];
   gambarMenu(); tandaSegar();
@@ -387,7 +389,7 @@ async function aksi(apa, o, b) {
     if (apa === 'batal') await rpc('keu_manual_batal', { p_id: o.id });
     else {
       const p = { setuju: 'disetujui', tolak: 'ditolak', ulang: 'belum' }[apa];
-      if (o.src === 'mahyra') await rpc('audit_order', { p_pesanan: o.id, p_keputusan: p, p_catatan: catatan });
+      if (o.src === 'mahyra') await rpc('keu_putus_mahyra', { p_id: o.id, p_keputusan: p, p_nominal: o.total, p_catatan: catatan });
       else if (o.src === 'mc') await rpc('keu_putus_mc', { p_ref: o.id, p_keputusan: p, p_nominal: o.total, p_bukti: o.bukti, p_catatan: catatan });
       else await rpc('keu_putus_manual', { p_id: o.id, p_keputusan: p, p_diubah: o.diubah, p_catatan: catatan });
     }
@@ -477,7 +479,7 @@ async function halAtur() {
   $('main').innerHTML = `<div class="setelan">${AKU.pemilik ? `<section class="kartu"><h2>Bisnis</h2>${AKU.bisnis.map(b => `<div class="baris"><i class="titik" style="background:${warna(b.id)}"></i><div class="u"><b>${esc(b.nama)}</b>${b.aktif ? '' : ' <span class="tag">Nonaktif</span>'}</div>
       ${['mahyra', 'mc'].includes(b.id) ? '<span class="pudar">Otomatis + manual</span>' : `<label class="cek"><input type="checkbox" data-baktif="${esc(b.id)}" ${b.aktif ? 'checked' : ''}>Aktif</label>`}</div>`).join('')}
       <form id="fBisnis" style="display:flex;gap:10px;margin-top:12px"><input class="cari" name="nama" placeholder="Nama bisnis baru" aria-label="Nama bisnis baru" autocomplete="off"><button class="tbl">Tambah</button></form></section>
-    <section class="kartu"><h2>Akses karyawan</h2><div id="akses">${memuat}</div></section>` : ''}
+    <section class="kartu"><h2>Akses anggota Agenda</h2><div id="akses">${memuat}</div></section>` : ''}
     <section class="kartu"><div class="baris"><div><b>${esc(AKU.nama)}</b><div class="pudar">${[AKU.pemilik && 'Owner', !AKU.pemilik && AKU.finance && 'Finance', !AKU.pemilik && AKU.admin && 'Admin'].filter(Boolean).join(' · ')}</div></div></div>
     <button class="tbl merah penuh" id="keluar" style="margin-top:8px">Keluar</button></section></div>`;
   $('#keluar').onclick = async () => { await sb.auth.signOut({ scope: 'local' }); location.reload(); };
@@ -490,7 +492,7 @@ async function halAtur() {
     const a = await rpc('keu_akses_daftar'); if (!el.isConnected) return;
     el.innerHTML = a.map(k => `<div class="baris" data-k="${esc(k.id)}"><div><b>${esc(k.nama)}</b><div class="pudar">${esc(k.jabatan || '-')}${k.punya_akun ? '' : ' · belum punya akun login'}</div></div>${k.pemilik ? '<span class="tag">Owner, akses penuh</span>'
       : `<label class="cek"><input type="checkbox" name="finance" ${k.finance ? 'checked' : ''}>Finance</label><label class="cek"><input type="checkbox" name="admin" ${k.admin ? 'checked' : ''}>Admin</label>`}</div>`).join('');
-    el.onchange = async e => { const r = e.target.closest('[data-k]'); try { await rpc('keu_akses_simpan', { p_karyawan: r.dataset.k, p_finance: $('[name=finance]', r).checked, p_admin: $('[name=admin]', r).checked }); pesan('Akses disimpan'); } catch (x) { e.target.checked = !e.target.checked; pesan(x.message, 1); } };
+    el.onchange = async e => { const r = e.target.closest('[data-k]'); try { await rpc('keu_akses_simpan', { p_email: r.dataset.k, p_finance: $('[name=finance]', r).checked, p_admin: $('[name=admin]', r).checked }); pesan('Akses disimpan'); } catch (x) { e.target.checked = !e.target.checked; pesan(x.message, 1); } };
   } catch (e) { el.innerHTML = `<div class="galat">${esc(e.message)}</div>`; }
 }
 
@@ -531,8 +533,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) terse
 /* ---------- masuk ---------- */
 function halMasuk(galat) {
   $('#akar').innerHTML = `<div class="masuk"><form><img src="icon-192.png" alt=""><h1>Aventra Keuangan</h1>${galat ? `<div class="galat" role="alert">${esc(galat)}</div>` : ''}
-    <label class="isian"><span>Email akun Mahyra Office</span><input name="email" type="email" autocomplete="username" required></label><label class="isian"><span>Kata sandi</span><input name="sandi" type="password" autocomplete="current-password" required></label>
-    <button class="tbl penuh">Masuk</button></form></div>`;
+    <label class="isian"><span>Email akun Agenda</span><input name="email" type="email" autocomplete="username" required></label><label class="isian"><span>Kata sandi</span><input name="sandi" type="password" autocomplete="current-password" required></label>
+    <button class="tbl penuh">Masuk</button><a class="tbl garis penuh" style="margin-top:10px" href="../agenda/">Buka Agenda</a></form></div>`;
   $('form').onsubmit = async e => {
     e.preventDefault(); const f = e.target, b = $('.tbl', f); b.disabled = true; b.textContent = 'Memeriksa…';
     const { error } = await sb.auth.signInWithPassword({ email: f.email.value.trim().toLowerCase(), password: f.sandi.value });
@@ -542,9 +544,13 @@ function halMasuk(galat) {
 }
 async function mulai() {
   try {
+    if (!sb) {
+      const r = await fetch('../agenda/config.json', { cache: 'no-store' }).catch(() => null);
+      if (!r || !r.ok) throw new Error('Tidak ada koneksi internet');
+      const c = await r.json(); sb = supabase.createClient(c.supabaseUrl, c.anonKey);
+    }
     const { data: { session } } = await sb.auth.getSession(); if (!session) return halMasuk();
-    let p = await rpc('keu_profil');
-    if (!p) { await sb.rpc('profil_saya'); p = await rpc('keu_profil'); }   // menautkan akun baru lewat email
+    const p = await rpc('keu_profil');
     if (!p || !(p.finance || p.admin)) return halTanpaAkses('Akun ini belum diberi akses Finance atau Admin. Minta owner mengaktifkannya di Pengaturan.');
     AKU = p; buka(location.hash.slice(1)); muat();
   } catch (e) { halTanpaAkses(e.message); }

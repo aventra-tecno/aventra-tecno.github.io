@@ -1,7 +1,8 @@
 /* Aventra Agenda · inti aplikasi: koneksi Supabase, login, organisasi, simpan data, menu */
 var CFG = null, SB = null, SESSION = null, ORGS = [], ORG = null, ME = null, USER = null;
 var D = null, TAB = 'pengingat', F = { div: 'Semua', goal: 'Semua', p26div: 'Semua', jdiv: 'Semua' };
-var APP_VERSION = '1.6.0';
+var APP_VERSION = '1.7.0';
+var KEU = false; // akun ini punya akses Aventra Keuangan (/keuangan/)
 var TABLE_KEYS = ['program', 'goals', 'kpi', 'p26', 'renstra', 'renja', 'kpiDiv', 'steps', 'effJob', 'effBlock', 'effAns'];
 
 var ICON = {
@@ -17,6 +18,7 @@ var ICON = {
 };
 var ALL_TABS = [['ringkasan', 'Ringkasan', 'raker'], ['pengingat', 'Pengingat'], ['jadwal', 'Jadwal 2027', 'raker'], ['p26', 'Program 2026', 'raker'],
   ['program', 'Program 2027', 'raker'], ['renstra', 'Renstra & Renja', 'raker'], ['goals', 'Goals 2027', 'raker'], ['kpi', 'KPI Office', 'raker'], ['anggota', 'Anggota', 'admin']];
+ICON.keuangan = 'M4 20h16v-2H4v2zm1-4h3v-5H5v5zm5 0h3V6h-3v10zm5 0h3V3h-3v13z';
 var TABS = ALL_TABS;
 var SUB = {
   ringkasan: 'Gambaran progres seluruh program, goals, dan keputusan Raker. Semua angka dihitung langsung dari database.',
@@ -229,7 +231,7 @@ async function doLogin(ev) {
 async function doLogout() {
   if (window.stopEngine) stopEngine();
   await SB.auth.signOut();
-  ORG = null; ME = null; D = null; render(); showLogin('Anda sudah keluar.');
+  ORG = null; ME = null; D = null; KEU = false; render(); showLogin('Anda sudah keluar.');
 }
 
 async function afterLogin(session) {
@@ -243,6 +245,7 @@ async function afterLogin(session) {
   ORG = ORGS.filter(function (o) { return o.org_id === saved; })[0] || ORGS[0];
   pickOrg(ORG.org_id, true);
   hideLogin();
+  cekKeuangan();
   if (window.startEngine) startEngine();
 }
 function pickOrg(id, silent) {
@@ -269,6 +272,12 @@ function renderNav() {
     if (t[0] === 'program' && D && isAdmin()) { var u = pendingStatus().length; if (u) b.appendChild(el('span', { class: 'navbadge', title: 'Usulan status menunggu persetujuan', text: String(u) })); }
     n.appendChild(b);
   });
+  if (KEU) n.appendChild(el('button', { class: 'navkeu', onclick: function () { location.href = '../keuangan/'; } }, [svg(ICON.keuangan), 'Keuangan']));
+}
+// tombol Keuangan hanya untuk akun yang diberi akses finance/admin/pemilik
+async function cekKeuangan() {
+  try { var r = await SB.rpc('keu_profil'); KEU = !!(r.data && (r.data.finance || r.data.admin)); } catch (e) { KEU = false; }
+  renderNav();
 }
 function render() {
   renderNav();

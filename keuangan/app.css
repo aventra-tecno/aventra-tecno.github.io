@@ -24,7 +24,7 @@ svg{flex:none}
 @keyframes putar{to{transform:rotate(1turn)}}
 
 /* tombol & isian */
-.tbl{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:14px;font-weight:700;background:var(--utama);color:#fff}
+.tbl{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:14px;font-weight:700;background:var(--utama);color:#fff}
 .tbl.hijau{background:var(--ok)}
 .tbl.merah{background:var(--buruk)}
 .tbl.garis{background:#fff;color:var(--tinta);box-shadow:inset 0 0 0 1.5px var(--garis)}
@@ -179,8 +179,10 @@ details summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--utama)
   .samping .merek img{width:40px;height:40px;border-radius:12px}
   .samping button{display:flex;align-items:center;gap:12px;min-height:47px;border-radius:13px;padding:0 14px;font-weight:600;color:rgba(255,255,255,.88);position:relative;z-index:1}
   .samping button[aria-current=page]{background:#fff;color:#134B7C}
+  .samping .balik{display:flex;align-items:center;gap:12px;min-height:47px;margin-top:auto;padding:0 14px;color:#fff;font-weight:600;text-decoration:none;position:relative;z-index:1;border-top:1px solid rgba(255,255,255,.2)}
+  .keagenda{display:none!important}
   .samping .lencana{position:static;margin-left:auto}
-  .samping .akun{margin-top:auto;padding:10px 14px;font-size:13px;position:relative;z-index:1}
+  .samping .akun{padding:10px 14px;font-size:13px;position:relative;z-index:1}
   .bawah{display:none}
   .kepala{background:none;color:var(--tinta);padding:24px 28px 6px}
   .kepala::before,.kepala::after{display:none}.kepala h1{font-size:26px}
