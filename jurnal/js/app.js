@@ -5,7 +5,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-const HASIL = ['Open', 'TP1', 'TP2', 'TP3', 'SL', 'BE', 'Close'];
+const HASIL = ['Open', 'TP1', 'TP2', 'TP3', 'SL', 'BE', 'Close', 'Cancel'];
 const OPT = {
   M15: ['Uptrend', 'Downtrend', 'Sideways', 'RBR', 'DBD', 'OB', 'FVG', 'SND Retest'],
   M5: ['Uptrend', 'Downtrend', 'Sideways', 'RBR', 'DBD', 'OB', 'FVG', 'SND Retest', 'BOS', 'CHoCH'],
@@ -58,19 +58,26 @@ const fmtTgl = (iso) => { const p = String(iso || '').split('-'); return p.lengt
 const num = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isNaN(n) ? null : n; };
 const money = (v) => { const n = num(v); if (n === null) return '-'; return (n > 0 ? '+' : '') + n.toFixed(2); };
 const img = (id, w = 800) => id ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + w : '';
-const resCls = (h) => !h || h === 'Open' ? 'open' : h === 'SL' ? 'sl' : h === 'BE' ? 'be' : h === 'Close' ? 'cl' : 'tp';
+const resCls = (h) => !h || h === 'Open' ? 'open' : h === 'Cancel' ? 'cx' : h === 'SL' ? 'sl' : h === 'BE' ? 'be' : h === 'Close' ? 'cl' : 'tp';
 // 3 layer: L1 → TP1, L2 → TP2, L3 → TP3 (lot sama tiap layer)
 const FOTO = ['FotoM15', 'FotoM5', 'FotoEntry', 'FotoHasil'];   // gambar M15, M5, entry, hasil (masing-masing 1)
 const LRES = ['Open', 'TP', 'SL', 'BE', 'Close'];
 const layers = (r) => { const a = [r.Hasil1, r.Hasil2, r.Hasil3]; if (a.some(Boolean)) return a.map((x) => x || 'Open'); return null; };
 function summary(a) {
+  if (a.every((x) => x === 'Cancel')) return 'Cancel';
   if (a.includes('Open')) return 'Open';
   for (let i = 2; i >= 0; i--) if (a[i] === 'TP') return 'TP' + (i + 1);
   if (a.includes('SL')) return 'SL';
   if (a.includes('Close')) return 'Close';
   return 'BE';
 }
-const lBadges = (r) => { const a = layers(r); if (!a) return `<span class="bdg ${resCls(r.Hasil)}">${esc(r.Hasil || 'Open')}</span>`;
+// Cancel: posisi tidak pernah terbuka (harga naik / turun duluan sebelum area). Alasan disimpan di awal Catatan: [Cancel: Naik duluan]
+const CXR = ['Naik duluan', 'Turun duluan'];
+const cxOf = (r) => { const m = /^\[Cancel: ([^\]]*)\]\s*/.exec(String(r.Catatan || '')); return m ? m[1] : ''; };
+const noteOf = (r) => String(r.Catatan || '').replace(/^\[Cancel: [^\]]*\]\s*/, '');
+const isCx = (r) => r.Hasil === 'Cancel';
+const lBadges = (r) => { if (isCx(r)) { const c = cxOf(r); return `<span class="bdg cx">Cancel${c ? ' · ' + esc(c) : ''}</span>`; }
+  const a = layers(r); if (!a) return `<span class="bdg ${resCls(r.Hasil)}">${esc(r.Hasil || 'Open')}</span>`;
   return a.map((x, i) => { const t = x === 'TP' ? 'TP' + (i + 1) : x === 'Close' ? 'CL' : x; return `<span class="bdg ${resCls(x === 'TP' ? 'TP1' : x)}" title="Layer ${i + 1}">${t}</span>`; }).join(''); };
 // ukuran 1 pip: XAU 0.1 (30 pips = 3.0), JPY 0.01, lainnya 0.0001
 const pipOf = (pair) => { const p = String(pair || '').toUpperCase(); return /XAU|GOLD/.test(p) ? 0.1 : /XAG/.test(p) ? 0.01 : /JPY/.test(p) ? 0.01 : /BTC|ETH|US30|NAS|SPX|GER|DJ/.test(p) ? 1 : 0.0001; };
@@ -133,8 +140,8 @@ function pageList(el) {
   const draw = () => {
     let rs = ROWS.filter((r) => (!st.m || String(r.Tanggal).startsWith(st.m)) && (!st.h || r.Hasil === st.h));
     rs.sort((a, b) => (+b.No || 0) - (+a.No || 0));
-    const w = rs.filter(isWin).length, l = rs.filter(isLoss).length, pl = rs.reduce((s, r) => s + (num(r.PL) || 0), 0);
-    $('#sum', el).innerHTML = `<div class="sum"><div><small>Trade</small><b>${rs.length}</b></div><div><small>Win rate</small><b>${w + l ? Math.round(w / (w + l) * 100) : 0}%</b></div><div><small>P/L $</small><b>${money(pl)}</b></div></div>`;
+    const w = rs.filter(isWin).length, l = rs.filter(isLoss).length, pl = rs.reduce((s, r) => s + (isCx(r) ? 0 : num(r.PL) || 0), 0), cx = rs.filter(isCx).length;
+    $('#sum', el).innerHTML = `<div class="sum"><div><small>Trade</small><b>${rs.length - cx}</b>${cx ? `<small class="cxn">+${cx} cancel</small>` : ''}</div><div><small>Win rate</small><b>${w + l ? Math.round(w / (w + l) * 100) : 0}%</b></div><div><small>P/L $</small><b>${money(pl)}</b></div></div>`;
     $('#lst', el).innerHTML = rs.length ? rs.map((r) => {
       const th = r.FotoEntry || r.FotoHasil || r.FotoM15 || r.FotoM5;
       return `<div class="card tr" data-id="${esc(r.ID)}">
@@ -176,7 +183,7 @@ function pageDetail(el, id) {
         <div class="w"><small>M15</small>${esc(r.M15 || '-')}</div>
         <div class="w"><small>M5</small>${esc(r.M5 || '-')}</div>
         <div class="w"><small>Konfirmasi</small>${esc(r.Konfirmasi || '-')}</div>
-        ${r.Catatan ? `<div class="w"><small>Catatan</small>${esc(r.Catatan).replace(/\n/g, '<br>')}</div>` : ''}
+        ${noteOf(r) ? `<div class="w"><small>Catatan</small>${esc(noteOf(r)).replace(/\n/g, '<br>')}</div>` : ''}
       </div>
     </div>
     <div class="row"><button class="btn light" id="ed">Ubah</button><button class="btn red" id="del">Hapus</button></div>
@@ -282,6 +289,11 @@ function pageForm(el, id) {
       ${shotBox('FotoHasil', 'Gambar hasil')}
     </div>
     <div class="card o5">
+      <label class="f"><span>Status</span><div class="seg st" id="st"><button type="button" data-v="run" class="${isCx(r) ? '' : 'on'}">Masuk area</button><button type="button" data-v="cancel" class="cx ${isCx(r) ? 'on' : ''}">Cancel</button></div></label>
+      <div id="cxw" ${isCx(r) ? '' : 'hidden'}>
+        <label class="f"><span>Kenapa cancel? (harga tidak sampai area)</span><div class="seg" id="cxr">${CXR.map((c) => `<button type="button" data-v="${c}" class="${cxOf(r) === c ? 'on' : ''}">${c === 'Naik duluan' ? '▲ ' : '▼ '}${c}</button>`).join('')}</div></label>
+      </div>
+      <div id="runw" ${isCx(r) ? 'hidden' : ''}>
       <label class="f" style="margin-bottom:6px"><span>Hasil per layer</span></label>
       ${[1, 2, 3].map((i) => { const cur = initLayers(r)[i - 1];
         return `<div class="lay"><b>L${i}<small>TP${i}</small></b><div class="chips res" data-layer="${i}">${LRES.map((h) => `<button type="button" data-v="${h === 'TP' ? 'TP' : h}" class="${h === 'TP' ? 'tpb' : ''} ${cur === h ? 'on' : ''}">${h === 'TP' ? 'TP' + i : h}</button>`).join('')}</div></div>`; }).join('')}
@@ -289,7 +301,8 @@ function pageForm(el, id) {
         <label class="f"><span>Profit / loss total ($)</span><input class="i num" id="PL" inputmode="decimal" placeholder="12.5 atau -8" value="${esc(r.PL ?? '')}"></label>
       </div>
       <div class="muted" id="plh" style="margin:-6px 0 10px"></div>
-      <label class="f"><span>Catatan</span><textarea class="i" id="cat">${esc(r.Catatan || '')}</textarea></label>
+      </div>
+      <label class="f"><span>Catatan</span><textarea class="i" id="cat">${esc(noteOf(r))}</textarea></label>
     </div>
     <button class="btn green o6" id="save"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>Simpan</button>
     </div>
@@ -308,6 +321,12 @@ function pageForm(el, id) {
   el.querySelectorAll('.chips[data-k] button').forEach((b) => b.onclick = () => b.classList.toggle('on'));
   // hasil per layer
   const layVals = () => [1, 2, 3].map((i) => (el.querySelector(`[data-layer="${i}"] button.on`) || {}).dataset?.v || 'Open');
+  const cxOn = () => el.querySelector('#st button.on').dataset.v === 'cancel';
+  el.querySelectorAll('#st button').forEach((b) => b.onclick = () => {
+    el.querySelectorAll('#st button').forEach((x) => x.classList.toggle('on', x === b));
+    $('#cxw', el).hidden = !cxOn(); $('#runw', el).hidden = cxOn();
+  });
+  el.querySelectorAll('#cxr button').forEach((b) => b.onclick = () => el.querySelectorAll('#cxr button').forEach((x) => x.classList.toggle('on', x === b)));
   el.querySelectorAll('[data-layer] button').forEach((b) => b.onclick = () => { b.parentNode.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); plCalc(); });
   // pips <-> harga. BUY: SL di bawah, TP di atas. SELL kebalikannya.
   const F = (id) => $('#' + id, el);
@@ -406,6 +425,11 @@ function pageForm(el, id) {
         PipsSL: $('#pSL', el).value.trim(), Entry: $('#Entry', el).value.trim(), SL: $('#SL', el).value.trim(), TP1: $('#TP1', el).value.trim(), TP2: $('#TP2', el).value.trim(), TP3: $('#TP3', el).value.trim(),
         Hasil1: layVals()[0], Hasil2: layVals()[1], Hasil3: layVals()[2], Hasil: summary(layVals()), PL: $('#PL', el).value.trim(), Catatan: $('#cat', el).value
       };
+      if (cxOn()) {
+        const why = (el.querySelector('#cxr button.on') || {}).dataset?.v || '';
+        d.Hasil = d.Hasil1 = d.Hasil2 = d.Hasil3 = 'Cancel'; d.PL = '0';
+        d.Catatan = (why ? '[Cancel: ' + why + '] ' : '[Cancel: -] ') + d.Catatan;
+      }
       const hitTp = /^TP/.test(d.Hasil) ? d.Hasil : 'TP1';
       const rr = rrOf(d, hitTp); d.RR = rr ? rr.toFixed(2) : '';
       for (const k of FOTO) {
@@ -443,7 +467,8 @@ document.addEventListener('paste', async (e) => {
 
 // ---------- halaman: statistik ----------
 function pageStats(el) {
-  const done = ROWS.filter((r) => r.Hasil && r.Hasil !== 'Open');
+  const done = ROWS.filter((r) => r.Hasil && r.Hasil !== 'Open' && !isCx(r));
+  const cxs = ROWS.filter(isCx);
   const w = done.filter(isWin).length, l = done.filter(isLoss).length;
   const pl = done.reduce((s, r) => s + (num(r.PL) || 0), 0);
   const group = (fn) => {
@@ -455,13 +480,16 @@ function pageStats(el) {
     const wr = v.w + v.l ? Math.round(v.w / (v.w + v.l) * 100) : 0;
     return `<div class="b"><div class="t"><span>${esc(k)} <span class="muted">(${v.n})</span></span><span>${wr}% · <span class="${v.pl > 0 ? 'pos' : v.pl < 0 ? 'neg' : ''}">${money(v.pl)}</span></span></div><div class="g"><i style="width:${wr}%"></i></div></div>`;
   }).join('')}</div></div>` : '';
-  const hasil = HASIL.map((h) => [h, done.filter((r) => r.Hasil === h).length]).filter((x) => x[1]);
+  const hasil = HASIL.map((h) => [h, (h === 'Cancel' ? cxs : done).filter((r) => r.Hasil === h).length]).filter((x) => x[1]);
   el.innerHTML = `
     <h2>Statistik</h2>
     <div class="sum"><div><small>Trade selesai</small><b>${done.length}</b></div><div><small>Win rate</small><b>${w + l ? Math.round(w / (w + l) * 100) : 0}%</b></div><div><small>P/L $</small><b>${money(pl)}</b></div></div>
     <div class="card"><h3>Hasil</h3><div class="chips">${hasil.map(([h, n]) => `<span class="bdg ${resCls(h)}" style="font-size:13px;padding:5px 10px">${h}: ${n}</span>`).join('') || '<span class="muted">Belum ada trade selesai</span>'}</div></div>
     <div class="sgrid">
-    ${(() => { const L = ROWS.filter((r) => layers(r) && !layers(r).includes('Open')); if (!L.length) return '';
+    ${cxs.length ? `<div class="card"><h3>Cancel (tidak sampai area)</h3><div class="bars">${[['Semua setup', cxs.length, ROWS.filter((r) => r.Hasil).length]].concat(CXR.map((c) => [c, cxs.filter((r) => cxOf(r) === c).length, cxs.length])).map(([k, n, tot]) => {
+      const pc = tot ? Math.round(n / tot * 100) : 0;
+      return `<div class="b"><div class="t"><span>${k === 'Semua setup' ? 'Cancel dari semua setup' : (k === 'Naik duluan' ? '▲ ' : '▼ ') + k}</span><span>${n} · ${pc}%</span></div><div class="g cxg"><i style="width:${pc}%"></i></div></div>`; }).join('')}</div></div>` : ''}
+    ${(() => { const L = ROWS.filter((r) => !isCx(r) && layers(r) && !layers(r).includes('Open')); if (!L.length) return '';
       return `<div class="card"><h3>Per layer</h3><div class="bars">${[0, 1, 2].map((i) => { const tp = L.filter((r) => layers(r)[i] === 'TP').length, sl = L.filter((r) => layers(r)[i] === 'SL').length, wr = tp + sl ? Math.round(tp / (tp + sl) * 100) : 0;
         return `<div class="b"><div class="t"><span>Layer ${i + 1} → TP${i + 1} <span class="muted">(${L.length})</span></span><span>${wr}% kena TP</span></div><div class="g"><i style="width:${wr}%"></i></div></div>`; }).join('')}</div></div>`; })()}
     ${bars('Per posisi', group((r) => [r.Posisi]))}

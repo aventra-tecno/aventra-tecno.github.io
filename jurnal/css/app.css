@@ -240,3 +240,13 @@ textarea.i { min-height: 76px; resize: vertical; }
   .shots .shot .pv img { max-height: 112px; }
   .fgrid .col > .card.shots { padding: 12px 14px; }
 }
+
+/* v1.4 — Cancel (harga tidak sampai area) */
+.bdg.cx { background: #EEE8F7; color: #6B4BA3; }
+.seg.st button.cx.on { background: #6B4BA3; border-color: #6B4BA3; color: #fff; }
+#cxr button.on { background: #6B4BA3; border-color: #6B4BA3; color: #fff; }
+.res button.on[data-v="Cancel"] { background: #6B4BA3; border-color: #6B4BA3; }
+.cxg i { background: #8E6CC8 !important; }
+.sum .cxn { display: block; margin-top: 2px; color: #6B4BA3; font-weight: 600; }
+[hidden] { display: none !important; }
+.seg.st button.on:not(.cx) { background: var(--navy); border-color: var(--navy); color: #fff; }
