@@ -28,10 +28,20 @@ export async function render(el, { state }) {
   const who = Object.fromEntries(team.filter((m) => m.user_id).map((m) => [m.user_id, m]));
   const waLabel = Object.fromEntries(state.wa.map((w) => [w.id, w.label]));
 
-  const key = (l) => (mode === 'cs' ? (l.cs_id || '-') : (l.wa_number_id || '-'));
+  // v1.61.1: chat yang tercatat otomatis (tanpa cs_id) → CS yang satu-satunya ditugaskan ke nomor itu; kalau tidak ada / lebih dari satu → per nomor
+  const csNomor = {};
+  team.filter((m) => m.user_id && m.role !== 'admin' && m.role !== 'owner').forEach((m) => (m.wa_ids || []).forEach((w) => (csNomor[w] ??= []).push(m.user_id)));
+  const key = (l) => {
+    if (mode !== 'cs') return l.wa_number_id || '-';
+    if (l.cs_id) return l.cs_id;
+    const c = csNomor[l.wa_number_id];
+    if (c?.length === 1) return c[0];
+    return l.wa_number_id ? 'wa:' + l.wa_number_id : '-';
+  };
   const label = (k) => {
     if (mode === 'cs') {
       if (k === '-') return { n: 'Tanpa CS', s: 'tercatat otomatis / sebelum v1.12' };
+      if (k.startsWith('wa:')) return { n: `Nomor ${waLabel[k.slice(3)] || 'WA'}`, s: (csNomor[k.slice(3)]?.length || 0) > 1 ? 'dipegang beberapa CS' : 'belum ada CS yang ditugaskan (Tim & Akses)' };
       const m = who[k]; return { n: m?.nama || m?.email || 'Anggota', s: m?.jabatan || m?.email || '' };
     }
     return { n: k === '-' ? 'Tanpa nomor' : (waLabel[k] || 'Nomor'), s: k === '-' ? '' : 'nomor WA' };
@@ -40,7 +50,8 @@ export async function render(el, { state }) {
   const g = {};
   leads.forEach((l) => {
     const x = (g[key(l)] ??= { k: key(l), chat: 0, st: { A: 0, B: 0, C: 0, D: 0, E: 0 }, omzet: 0, waktu: [], alasan: {} });
-    x.chat++; x.st[l.stage] = (x.st[l.stage] || 0) + 1;
+    const st = l.paid_at ? 'E' : l.stage;   // ditandai lunas = closing
+    x.chat++; x.st[st] = (x.st[st] || 0) + 1;
     if (l.paid_at) { x.omzet += l.nilai || 0; x.waktu.push(Date.parse(l.paid_at) - Date.parse(l.created_at)); }
     if (!l.paid_at && l.alasan) x.alasan[l.alasan] = (x.alasan[l.alasan] || 0) + 1;
   });
@@ -161,16 +172,24 @@ async function closingRateWa(el, state, from, to) {
   if (!t.closing_cfg) { el.innerHTML = '<div class="note warn"><div><b>Closing rate dari chat WA</b> belum diatur. Buka <b>Pengaturan → Pantau &amp; Closing</b>, isi kapan chat dihitung dan kata format order.</div></div>'; return; }
   el.innerHTML = '<div class="card"><div class="loading">Menghitung closing rate chat WA…</div></div>';
   let rows;
-  try { rows = await _api.konversi(t.id, from, to); }
+  let lunas = [];
+  try { [rows, lunas] = await Promise.all([_api.konversi(t.id, from, to), _api.leads(t.id, from, to).catch(() => [])]); }
   catch (e) { el.innerHTML = `<div class="note bad"><div>${esc(e.message)}. Jalankan update-1.20.sql dulu.</div></div>`; return; }
   const inP = (iso) => iso && iso >= from && iso < to;
+  // v1.61.1: chat yang ditandai Lunas dihitung closing walau format order tidak terbaca
+  const kunci = (o) => (o.chat_id ? 'c:' + o.chat_id : 'p:' + (o.wa_number_id || '') + ':' + String(o.phone || '').replace(/\D/g, ''));
+  const kunciP = (o) => 'p:' + (o.wa_number_id || '') + ':' + String(o.phone || '').replace(/\D/g, '');
+  const bayar = new Map();
+  lunas.filter((l) => l.paid_at).forEach((l) => { if (l.chat_id) bayar.set('c:' + l.chat_id, l.paid_at); if (l.phone) bayar.set(kunciP(l), l.paid_at); });
+  const tglLunas = (k) => bayar.get(kunci(k)) || bayar.get(kunciP(k));
   const waLabel = Object.fromEntries(state.wa.map((w) => [w.id, w.label]));
   const g = {};
   rows.forEach((k) => {
-    const x = (g[k.wa_number_id || '-'] ??= { k: k.wa_number_id || '-', masuk: 0, close: 0, luar: 0, sb: { teks: 0, semua: 0, nama: 0 }, sbc: { teks: 0, semua: 0, nama: 0 }, w: [] });
+    const x = (g[k.wa_number_id || '-'] ??= { k: k.wa_number_id || '-', masuk: 0, close: 0, lunas: 0, luar: 0, sb: { teks: 0, semua: 0, nama: 0 }, sbc: { teks: 0, semua: 0, nama: 0 }, w: [] });
     if (inP(k.masuk_at)) {
       x.masuk++; x.sb[k.masuk_sumber] = (x.sb[k.masuk_sumber] || 0) + 1;
-      if (k.closing_at) { x.close++; x.sbc[k.masuk_sumber] = (x.sbc[k.masuk_sumber] || 0) + 1; x.w.push(Date.parse(k.closing_at) - Date.parse(k.masuk_at)); }
+      const cl = k.closing_at || tglLunas(k);
+      if (cl) { if (!k.closing_at) x.lunas++; x.close++; x.sbc[k.masuk_sumber] = (x.sbc[k.masuk_sumber] || 0) + 1; x.w.push(Date.parse(cl) - Date.parse(k.masuk_at)); }
     } else if (!k.masuk_at && inP(k.closing_at)) x.luar++;
   });
   const list = Object.values(g).filter((x) => x.masuk || x.luar).sort((a, b) => b.close - a.close || b.masuk - a.masuk);
@@ -178,9 +197,9 @@ async function closingRateWa(el, state, from, to) {
   const aktif = Object.keys(SUMBER_CR).filter((k) => (k === 'teks' ? t.closing_cfg.teks?.length : t.closing_cfg[k === 'nama' ? 'nama_tanggal' : 'semua']));
   el.innerHTML = `<div class="card flush">
     <div class="card-head"><h3>Closing rate dari chat WA</h3>
-      <small class="muted">Closing = CS mengirim format order · dihitung dari: ${aktif.map((k) => SUMBER_CR[k]).join(', ') || '-'}</small></div>
+      <small class="muted">Closing = format order terkirim atau chat ditandai Lunas · dihitung dari: ${aktif.map((k) => SUMBER_CR[k]).join(', ') || '-'}</small></div>
     <div class="kpis three cr-kpi">
-      <div class="kpi"><small>Closing rate</small><b>${pct(T.close, T.masuk)}</b><span>${num(T.close)} closing dari ${num(T.masuk)} chat terhitung</span></div>
+      <div class="kpi"><small>Closing rate</small><b>${pct(T.close, T.masuk)}</b><span>${num(T.close)} closing dari ${num(T.masuk)} chat terhitung${list.some((x) => x.lunas) ? ` · ${num(list.reduce((a, x) => a + x.lunas, 0))} dari tanda Lunas` : ''}</span></div>
       <div class="kpi"><small>Chat terhitung</small><b>${num(T.masuk)}</b><span>${aktif.map((k) => `${SUMBER_CR[k]} ${num(list.reduce((a, x) => a + (x.sb[k] || 0), 0))}`).join(' · ')}</span></div>
       <div class="kpi"><small>Closing di luar aturan</small><b>${num(T.luar)}</b><span>format order terkirim, tapi chat-nya tidak memenuhi aturan "dihitung"</span></div>
     </div>
