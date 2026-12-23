@@ -120,6 +120,16 @@ const real = {
     const c = await client();
     return must(await c.rpc('data_chat', { p_tenant: tid, p_dari: dari, p_sampai: sampai, p_wa: wa, p_mode: mode }));
   },
+  // v1.62.2: kunjungan (dasar Data Chat) + lunas di chat-nya, per halaman 1000 baris
+  async kunjunganPeriode(tid, from, to) {
+    const c = await client(); const out = [];
+    for (let i = 0; i < 30; i++) {
+      const r = must(await c.from('wa_kunjungan').select('id, chat_id, jenis, mulai_at, closing_at, chat:wa_chats!inner(tenant_id, wa_number_id, phone, nama, lead:leads(paid_at))')
+        .eq('chat.tenant_id', tid).gte('mulai_at', from).lt('mulai_at', to).order('mulai_at').range(i * 1000, i * 1000 + 999));
+      out.push(...r); if (r.length < 1000) break;
+    }
+    return out;
+  },
   async chatDariLead(ids) { const c = await client(); return must(await c.from('wa_chats').select('id, lead_id, wa_number_id, phone').in('lead_id', ids.slice(0, 500))); },
   async konversi(tid, from, to) {
     const c = await client();
@@ -738,6 +748,10 @@ const demo = {
     return wait(out);
   },
   async tinjauTemuan(id) { demoPantau().temuan.find((x) => x.id === id).ditinjau_at = new Date().toISOString(); },
+  async kunjunganPeriode(t, from, to) {
+    return wait(demoChats().map((c) => { const l = D.leads.find((x) => x.id === c.lead_id); return { id: 'kj' + c.id, chat_id: c.id, jenis: c.jenis, mulai_at: l?.created_at || c.last_at, closing_at: null, chat: { wa_number_id: c.wa_number_id, lead: l ? { paid_at: l.paid_at } : null } }; })
+      .filter((k) => k.mulai_at >= from && k.mulai_at < to));
+  },
   async chatDariLead(ids) { return wait(demoChats().filter((c) => ids.includes(c.lead_id)).map((c) => ({ id: c.id, lead_id: c.lead_id, wa_number_id: c.wa_number_id, phone: c.phone }))); },
   async konversi(t, from, to) { return wait(demoPantau().konversi.filter((k) => (k.masuk_at && k.masuk_at >= from && k.masuk_at < to) || (k.closing_at && k.closing_at >= from && k.closing_at < to))); },
   async hubungkanChatKlik(chatId, clickId) {
