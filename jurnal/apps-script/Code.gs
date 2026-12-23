@@ -13,7 +13,7 @@
  *    bersama KUNCI yang sama.
  * Kalau kode ini diubah lagi: Terapkan > Kelola deployment > edit (ikon pensil) > Versi: Baru > Terapkan.
  *
- * Versi 1.2 (hasil 3 layer). Foto disimpan di Google Drive (folder "Jurnal Trading - Foto"), bisa dilihat lewat link.
+ * Versi 1.3 (hasil 3 layer, gambar M15 & M5, gambar ikut terhapus dari Drive). Foto disimpan di Google Drive (folder "Jurnal Trading - Foto"), bisa dilihat lewat link.
  */
 
 const KUNCI = 'ganti-kunci-ini';          // <-- GANTI dengan kata sandimu sendiri
@@ -22,7 +22,9 @@ const FOLDER = 'Jurnal Trading - Foto';
 const KOLOM = ['No', 'Tanggal', 'Hari', 'Jam', 'Pair', 'Posisi', 'M15', 'M5', 'Konfirmasi',
   'Entry', 'SL', 'TP1', 'TP2', 'TP3', 'Lot', 'Hasil', 'PL', 'RR', 'Catatan',
   'FotoEntry', 'FotoHasil', 'ID', 'Dibuat', 'Diubah',
-  'Hasil1', 'Hasil2', 'Hasil3', 'PipsSL'];          // v1.2: hasil 3 layer + SL dalam pips
+  'Hasil1', 'Hasil2', 'Hasil3', 'PipsSL',
+  'FotoM15', 'FotoM5'];
+const FOTO = ['FotoEntry', 'FotoHasil', 'FotoM15', 'FotoM5'];   // kolom berisi ID file gambar di Drive
 
 function doGet(e) {
   return out({ ok: true, app: 'jurnal-trading', pesan: 'Server jalan. Pakai dari aplikasi.' });
@@ -37,6 +39,7 @@ function doPost(e) {
     if (a === 'list') return out({ ok: true, rows: list() });
     if (a === 'save') return out({ ok: true, row: save(req.data || {}) });
     if (a === 'delete') return out({ ok: true, deleted: hapus(req.id) });
+    if (a === 'trash') return out({ ok: true, trashed: buang(req.ids || []) });
     if (a === 'upload') return out(Object.assign({ ok: true }, upload(req.name, req.mime, req.data)));
     return out({ ok: false, error: 'Aksi tidak dikenal: ' + a });
   } catch (err) {
@@ -99,6 +102,8 @@ function save(d) {
       rec = KOLOM.map((k, i) => (k in d) ? d[k] : old[i]);
       rec[0] = old[0]; rec[21] = old[21]; rec[22] = old[22]; rec[23] = now;
       sh.getRange(rowIdx, 1, 1, KOLOM.length).setValues([rec]);
+      // gambar lama yang dihapus (klik x) atau diganti -> dibuang dari Drive
+      buang(FOTO.map(k => { const i = KOLOM.indexOf(k); return old[i] && old[i] !== rec[i] ? old[i] : ''; }));
     } else {
       rec = KOLOM.map(k => (k in d) ? d[k] : '');
       rec[0] = no + 1;                                  // nomor otomatis
@@ -122,8 +127,23 @@ function hapus(id) {
   const n = sh.getLastRow();
   if (n < 2 || !id) return false;
   const ids = sh.getRange(2, 22, n - 1, 1).getValues();
-  for (let i = ids.length - 1; i >= 0; i--) if (ids[i][0] === id) { sh.deleteRow(i + 2); return true; }
+  for (let i = ids.length - 1; i >= 0; i--) if (ids[i][0] === id) {
+    const row = sh.getRange(i + 2, 1, 1, KOLOM.length).getValues()[0];
+    sh.deleteRow(i + 2);
+    buang(FOTO.map(k => row[KOLOM.indexOf(k)]));   // semua gambar jurnal ini ikut dihapus dari Drive
+    return true;
+  }
   return false;
+}
+
+// pindahkan file gambar ke Sampah Google Drive (bisa dipulihkan 30 hari)
+function buang(ids) {
+  let n = 0;
+  ids.forEach(id => {
+    if (!id) return;
+    try { DriveApp.getFileById(String(id)).setTrashed(true); n++; } catch (e) { /* file sudah tidak ada */ }
+  });
+  return n;
 }
 
 function folder() {

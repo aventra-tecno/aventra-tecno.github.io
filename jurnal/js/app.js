@@ -60,6 +60,7 @@ const money = (v) => { const n = num(v); if (n === null) return '-'; return (n >
 const img = (id, w = 800) => id ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + w : '';
 const resCls = (h) => !h || h === 'Open' ? 'open' : h === 'SL' ? 'sl' : h === 'BE' ? 'be' : h === 'Close' ? 'cl' : 'tp';
 // 3 layer: L1 → TP1, L2 → TP2, L3 → TP3 (lot sama tiap layer)
+const FOTO = ['FotoM15', 'FotoM5', 'FotoEntry', 'FotoHasil'];   // gambar M15, M5, entry, hasil (masing-masing 1)
 const LRES = ['Open', 'TP', 'SL', 'BE', 'Close'];
 const layers = (r) => { const a = [r.Hasil1, r.Hasil2, r.Hasil3]; if (a.some(Boolean)) return a.map((x) => x || 'Open'); return null; };
 function summary(a) {
@@ -135,7 +136,7 @@ function pageList(el) {
     const w = rs.filter(isWin).length, l = rs.filter(isLoss).length, pl = rs.reduce((s, r) => s + (num(r.PL) || 0), 0);
     $('#sum', el).innerHTML = `<div class="sum"><div><small>Trade</small><b>${rs.length}</b></div><div><small>Win rate</small><b>${w + l ? Math.round(w / (w + l) * 100) : 0}%</b></div><div><small>P/L $</small><b>${money(pl)}</b></div></div>`;
     $('#lst', el).innerHTML = rs.length ? rs.map((r) => {
-      const th = r.FotoEntry || r.FotoHasil;
+      const th = r.FotoEntry || r.FotoHasil || r.FotoM15 || r.FotoM5;
       return `<div class="card tr" data-id="${esc(r.ID)}">
         <div class="th" style="${th ? `background-image:url('${img(th, 200)}')` : ''}">${th ? '' : 'tanpa foto'}</div>
         <div class="bd">
@@ -179,12 +180,12 @@ function pageDetail(el, id) {
       </div>
     </div>
     <div class="row"><button class="btn light" id="ed">Ubah</button><button class="btn red" id="del">Hapus</button></div>
-    </div><div class="dphotos">
-    ${ph(r.FotoEntry, 'Gambar saat buka posisi')}${ph(r.FotoHasil, 'Gambar hasil')}
-    ${!r.FotoEntry && !r.FotoHasil ? '<div class="card empty">Belum ada gambar</div>' : ''}
+    </div><div class="dphotos n${[r.FotoM15, r.FotoM5, r.FotoEntry, r.FotoHasil].filter(Boolean).length}">
+    ${ph(r.FotoM15, 'Gambar M15')}${ph(r.FotoM5, 'Gambar M5')}${ph(r.FotoEntry, 'Gambar saat buka posisi')}${ph(r.FotoHasil, 'Gambar hasil')}
+    ${!r.FotoEntry && !r.FotoHasil && !r.FotoM15 && !r.FotoM5 ? '<div class="card empty">Belum ada gambar</div>' : ''}
     </div></div>`;
   $('#ed', el).onclick = () => location.hash = '#/edit/' + id;
-  $('#del', el).onclick = () => modal(`<h2>Hapus jurnal #${esc(r.No)}?</h2><p class="muted">Baris di spreadsheet ikut terhapus. Foto tetap ada di Google Drive.</p><div class="row"><button class="btn ghost" id="no">Batal</button><button class="btn red" id="yes">Hapus</button></div>`, (m) => {
+  $('#del', el).onclick = () => modal(`<h2>Hapus jurnal #${esc(r.No)}?</h2><p class="muted">Baris di spreadsheet dan semua gambarnya di Google Drive ikut terhapus.</p><div class="row"><button class="btn ghost" id="no">Batal</button><button class="btn red" id="yes">Hapus</button></div>`, (m) => {
     $('#no', m).onclick = closeModal;
     $('#yes', m).onclick = async () => {
       $('#yes', m).disabled = true;
@@ -203,7 +204,7 @@ function pageForm(el, id) {
   if (id && !old) { el.innerHTML = '<div class="empty">Jurnal tidak ditemukan.</div>'; return; }
   const r = old ? Object.assign({}, old) : { Tanggal: today(), Jam: nowTime(), Pair: c.pair, Posisi: 'BUY', Lot: c.lot, Hasil: 'Open' };
   const nextNo = old ? old.No : (ROWS.reduce((m, x) => Math.max(m, +x.No || 0), 0) + 1);
-  const shots = { FotoEntry: { id: r.FotoEntry || '', data: '' }, FotoHasil: { id: r.FotoHasil || '', data: '' } };
+  const shots = {}; FOTO.forEach((k) => shots[k] = { id: r[k] || '', data: '' });
   const chipVals = { M15: splitV(r.M15), M5: splitV(r.M5), Konfirmasi: splitV(r.Konfirmasi) };
 
   const chipBox = (k, label) => {
@@ -269,6 +270,10 @@ function pageForm(el, id) {
       ${chipBox('M15', 'M15')}
       ${chipBox('M5', 'M5')}
       ${chipBox('Konfirmasi', 'Konfirmasi')}
+    </div>
+    <div class="card o2 shots">
+      ${shotBox('FotoM15', 'Gambar M15')}
+      ${shotBox('FotoM5', 'Gambar M5')}
     </div>
     </div>
     <div class="col">
@@ -383,9 +388,9 @@ function pageForm(el, id) {
         toast('Tidak ada gambar di clipboard. Salin / screenshot dulu.', 'err');
       } catch (_) { toast('Tekan lama kotak ini lalu pilih Tempel, atau Ctrl+V', ''); }
     };
-    $('.x', box).onclick = (e) => { e.preventDefault(); e.stopPropagation(); setShot(k, null); };
+    $('.x', box).onclick = (e) => { e.preventDefault(); e.stopPropagation(); const had = shots[k].id; setShot(k, null); if (had) toast('Gambar akan dihapus dari Drive saat Simpan'); };
   });
-  PASTE_TARGET = { k: r.FotoEntry ? 'FotoHasil' : 'FotoEntry', set: setShot };
+  PASTE_TARGET = { k: FOTO.find((k) => !r[k]) || 'FotoHasil', set: setShot };
   el.querySelector(`.shot[data-k="${PASTE_TARGET.k}"]`).classList.add('target');
 
   // simpan
@@ -403,7 +408,7 @@ function pageForm(el, id) {
       };
       const hitTp = /^TP/.test(d.Hasil) ? d.Hasil : 'TP1';
       const rr = rrOf(d, hitTp); d.RR = rr ? rr.toFixed(2) : '';
-      for (const k of ['FotoEntry', 'FotoHasil']) {
+      for (const k of FOTO) {
         if (shots[k].data) {
           btn.textContent = 'Mengunggah foto…';
           const up = await api('upload', { name: k + '-' + d.Tanggal + '-' + Date.now() + '.jpg', mime: 'image/jpeg', data: shots[k].data.split(',')[1] });
