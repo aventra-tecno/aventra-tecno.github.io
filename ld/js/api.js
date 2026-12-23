@@ -120,6 +120,7 @@ const real = {
     const c = await client();
     return must(await c.rpc('data_chat', { p_tenant: tid, p_dari: dari, p_sampai: sampai, p_wa: wa, p_mode: mode }));
   },
+  async chatDariLead(ids) { const c = await client(); return must(await c.from('wa_chats').select('id, lead_id, wa_number_id, phone').in('lead_id', ids.slice(0, 500))); },
   async konversi(tid, from, to) {
     const c = await client();
     return must(await c.from('wa_konversi').select('*').eq('tenant_id', tid)
@@ -737,6 +738,7 @@ const demo = {
     return wait(out);
   },
   async tinjauTemuan(id) { demoPantau().temuan.find((x) => x.id === id).ditinjau_at = new Date().toISOString(); },
+  async chatDariLead(ids) { return wait(demoChats().filter((c) => ids.includes(c.lead_id)).map((c) => ({ id: c.id, lead_id: c.lead_id, wa_number_id: c.wa_number_id, phone: c.phone }))); },
   async konversi(t, from, to) { return wait(demoPantau().konversi.filter((k) => (k.masuk_at && k.masuk_at >= from && k.masuk_at < to) || (k.closing_at && k.closing_at >= from && k.closing_at < to))); },
   async hubungkanChatKlik(chatId, clickId) {
     const ch = demoChats().find((x) => x.id === chatId); const k = D.clicks.find((x) => x.id === clickId);

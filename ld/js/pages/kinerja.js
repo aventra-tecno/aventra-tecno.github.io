@@ -183,31 +183,50 @@ async function closingRateWa(el, state, from, to) {
   try { [rows, lunas] = await Promise.all([_api.konversi(t.id, from, to), _api.leads(t.id, from, to).catch(() => [])]); }
   catch (e) { el.innerHTML = `<div class="note bad"><div>${esc(e.message)}. Jalankan update-1.20.sql dulu.</div></div>`; return; }
   const inP = (iso) => iso && iso >= from && iso < to;
-  // v1.61.1: chat yang ditandai Lunas dihitung closing walau format order tidak terbaca
-  const kunci = (o) => (o.chat_id ? 'c:' + o.chat_id : 'p:' + (o.wa_number_id || '') + ':' + String(o.phone || '').replace(/\D/g, ''));
-  const kunciP = (o) => 'p:' + (o.wa_number_id || '') + ':' + String(o.phone || '').replace(/\D/g, '');
-  const bayar = new Map();
-  lunas.filter((l) => l.paid_at).forEach((l) => { if (l.chat_id) bayar.set('c:' + l.chat_id, l.paid_at); if (l.phone) bayar.set(kunciP(l), l.paid_at); });
-  const tglLunas = (k) => bayar.get(kunci(k)) || bayar.get(kunciP(k));
+  // v1.62.1: chat yang ditandai Lunas = closing. Leads tidak punya chat_id → cocokkan lewat wa_chats.lead_id, cadangan nomor HP.
+  const hpN = (v) => { const d = String(v || '').replace(/\D/g, ''); return d.startsWith('0') ? '62' + d.slice(1) : d.startsWith('8') ? '62' + d : d; };
+  const paid = lunas.filter((l) => l.paid_at);
+  const chatLead = paid.length ? await _api.chatDariLead(paid.map((l) => l.id)).catch(() => []) : [];
+  const leadById = Object.fromEntries(paid.map((l) => [l.id, l]));
+  const byChat = new Map(), byHp = new Map();
+  chatLead.forEach((c) => { const l = leadById[c.lead_id]; if (l) byChat.set(c.id, { l, c }); });
+  paid.forEach((l) => { if (l.phone) byHp.set(hpN(l.phone), l); });
+  const lunasDari = (k) => byChat.get(k.chat_id)?.l || byHp.get(hpN(k.phone));
+  const dipakai = new Set();
   const waLabel = Object.fromEntries(state.wa.map((w) => [w.id, w.label]));
   const g = {};
+  const grup = (id) => (g[id || '-'] ??= { k: id || '-', masuk: 0, aturan: 0, close: 0, lunas: 0, lunasLuar: 0, luar: 0, sb: { teks: 0, semua: 0, nama: 0 }, sbc: { teks: 0, semua: 0, nama: 0 }, w: [] });
   rows.forEach((k) => {
-    const x = (g[k.wa_number_id || '-'] ??= { k: k.wa_number_id || '-', masuk: 0, close: 0, lunas: 0, luar: 0, sb: { teks: 0, semua: 0, nama: 0 }, sbc: { teks: 0, semua: 0, nama: 0 }, w: [] });
+    const x = grup(k.wa_number_id);
+    const L = lunasDari(k);
     if (inP(k.masuk_at)) {
-      x.masuk++; x.sb[k.masuk_sumber] = (x.sb[k.masuk_sumber] || 0) + 1;
-      const cl = k.closing_at || tglLunas(k);
-      if (cl) { if (!k.closing_at) x.lunas++; x.close++; x.sbc[k.masuk_sumber] = (x.sbc[k.masuk_sumber] || 0) + 1; x.w.push(Date.parse(cl) - Date.parse(k.masuk_at)); }
+      x.masuk++; x.aturan++; x.sb[k.masuk_sumber] = (x.sb[k.masuk_sumber] || 0) + 1;
+      const cl = k.closing_at || L?.paid_at;
+      if (L) dipakai.add(L.id);
+      if (cl) { if (!k.closing_at) x.lunas++; x.close++; x.sbc[k.masuk_sumber] = (x.sbc[k.masuk_sumber] || 0) + 1; x.w.push(Math.max(0, Date.parse(cl) - Date.parse(k.masuk_at))); }
+    } else if (L && !dipakai.has(L.id)) {
+      // chat tidak memenuhi aturan "dihitung", tapi sudah Lunas → tetap dihitung chat + closing
+      dipakai.add(L.id); x.masuk++; x.close++; x.lunas++; x.lunasLuar++;
+      x.w.push(Math.max(0, Date.parse(L.paid_at) - Date.parse(L.created_at)));
     } else if (!k.masuk_at && inP(k.closing_at)) x.luar++;
   });
+  // lunas yang tidak punya baris konversi sama sekali
+  paid.filter((l) => !dipakai.has(l.id)).forEach((l) => {
+    const c = chatLead.find((z) => z.lead_id === l.id);
+    const x = grup(c?.wa_number_id || l.wa_number_id);
+    x.masuk++; x.close++; x.lunas++; x.lunasLuar++;
+    x.w.push(Math.max(0, Date.parse(l.paid_at) - Date.parse(l.created_at)));
+  });
   const list = Object.values(g).filter((x) => x.masuk || x.luar).sort((a, b) => b.close - a.close || b.masuk - a.masuk);
-  const T = list.reduce((a, x) => ({ masuk: a.masuk + x.masuk, close: a.close + x.close, luar: a.luar + x.luar }), { masuk: 0, close: 0, luar: 0 });
+  const T = list.reduce((a, x) => ({ masuk: a.masuk + x.masuk, close: a.close + x.close, luar: a.luar + x.luar, aturan: a.aturan + x.aturan, lunasLuar: a.lunasLuar + x.lunasLuar }), { masuk: 0, close: 0, luar: 0, aturan: 0, lunasLuar: 0 });
   const aktif = Object.keys(SUMBER_CR).filter((k) => (k === 'teks' ? t.closing_cfg.teks?.length : t.closing_cfg[k === 'nama' ? 'nama_tanggal' : 'semua']));
   el.innerHTML = `<div class="card flush">
     <div class="card-head"><h3>Closing rate dari chat WA</h3>
       <small class="muted">Closing = format order terkirim atau chat ditandai Lunas · dihitung dari: ${aktif.map((k) => SUMBER_CR[k]).join(', ') || '-'}</small></div>
+    ${!T.aturan && T.lunasLuar ? `<div class="note warn" style="margin:12px 16px 0"><div>Aturan <b>"chat dihitung"</b> belum menangkap chat apa pun di periode ini, jadi angka di bawah baru dari chat yang ditandai Lunas. Atur di <b>Pengaturan → Pantau &amp; Closing</b> supaya semua chat masuk ikut terhitung.</div></div>` : ''}
     <div class="kpis three cr-kpi">
       <div class="kpi"><small>Closing rate</small><b>${pct(T.close, T.masuk)}</b><span>${num(T.close)} closing dari ${num(T.masuk)} chat terhitung${list.some((x) => x.lunas) ? ` · ${num(list.reduce((a, x) => a + x.lunas, 0))} dari tanda Lunas` : ''}</span></div>
-      <div class="kpi"><small>Chat terhitung</small><b>${num(T.masuk)}</b><span>${aktif.map((k) => `${SUMBER_CR[k]} ${num(list.reduce((a, x) => a + (x.sb[k] || 0), 0))}`).join(' · ')}</span></div>
+      <div class="kpi"><small>Chat terhitung</small><b>${num(T.masuk)}</b><span>${[...aktif.map((k) => `${SUMBER_CR[k]} ${num(list.reduce((a, x) => a + (x.sb[k] || 0), 0))}`), T.lunasLuar ? `Lunas di luar aturan ${num(T.lunasLuar)}` : ''].filter(Boolean).join(' · ')}</span></div>
       <div class="kpi"><small>Closing di luar aturan</small><b>${num(T.luar)}</b><span>format order terkirim, tapi chat-nya tidak memenuhi aturan "dihitung"</span></div>
     </div>
     <table class="tbl kin"><thead><tr><th>Nomor / cabang</th><th class="r">Chat terhitung</th>${aktif.map((k) => `<th class="r">${SUMBER_CR[k]}</th>`).join('')}<th class="r">Closing</th><th class="r">Ke closing</th><th class="r">Di luar aturan</th></tr></thead>
