@@ -1,6 +1,6 @@
 // Aventra Leads · Tim & Akses (v1.7.0 · v1.24.0 akses per cabang)
 import { api } from '../api.js';
-import { esc, icon, modal, toast, $, $$ } from '../ui.js';
+import { esc, icon, modal, toast, avatarHtml, $, $$ } from '../ui.js';
 import { MENU_LIST } from '../app.js';
 
 const PERAN = {
@@ -29,7 +29,7 @@ export async function render(el, ctx) {
       : m.menus.length ? m.menus.map((k) => `<span class="mchip">${esc(menuLabel[k] || k)}</span>`).join('') : '<span class="mchip none">Belum ada menu</span>';
     return `<div class="person ${m.status === 'aktif' ? '' : 'pending'}">
       <div class="person-top">
-        <span class="avatar lg">${esc((m.nama || m.email || '?').trim()[0].toUpperCase())}</span>
+        ${avatarHtml(m.nama || m.email, m.user_id ? api.fotoUrl(m.user_id) : null, 'lg')}
         <div class="grow"><b>${esc(m.nama || m.email)}</b><small>${esc(m.jabatan || PERAN[m.role]?.label || m.role)}</small><small>${esc(m.email)}</small></div>
         <span class="badge ${owner ? 'ok' : m.role === 'admin' ? 'info' : ''}">${PERAN[m.role]?.label || m.role}</span>
       </div>

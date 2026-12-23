@@ -1,6 +1,6 @@
 // Aventra Leads · Kinerja CS (v1.12.0)
 import { api } from '../api.js';
-import { esc, rp, num, range, TAHAP, ALASAN, isPro, $ } from '../ui.js';
+import { esc, rp, num, range, TAHAP, ALASAN, isPro, avatarHtml, $ } from '../ui.js';
 import { KATA } from '../bidang.js';
 import { api as _api } from '../api.js';
 
@@ -24,9 +24,11 @@ const median = (a) => { if (!a.length) return NaN; const s = [...a].sort((x, y) 
 export async function render(el, { state }) {
   const tid = state.tenant.id;
   const { from, to } = range(state.period);
-  const [leads, team] = await Promise.all([api.leads(tid, from, to), api.members(tid).catch(() => [])]);
+  const [leads, team, waBaru] = await Promise.all([api.leads(tid, from, to), api.members(tid).catch(() => []), api.waNumbers(tid).catch(() => null)]);
+  if (waBaru) { const m = Object.fromEntries(waBaru.map((w) => [w.id, w.cs_nama])); state.wa.forEach((w) => { if (w.id in m) w.cs_nama = m[w.id]; }); }
   const who = Object.fromEntries(team.filter((m) => m.user_id).map((m) => [m.user_id, m]));
   const waLabel = Object.fromEntries(state.wa.map((w) => [w.id, w.label]));
+  const waCs = Object.fromEntries(state.wa.filter((w) => w.cs_nama).map((w) => [w.id, w.cs_nama.trim()]));
 
   // v1.61.1: chat yang tercatat otomatis (tanpa cs_id) → CS yang satu-satunya ditugaskan ke nomor itu; kalau tidak ada / lebih dari satu → per nomor
   const csNomor = {};
@@ -34,6 +36,7 @@ export async function render(el, { state }) {
   const key = (l) => {
     if (mode !== 'cs') return l.wa_number_id || '-';
     if (l.cs_id) return l.cs_id;
+    if (waCs[l.wa_number_id]) return 'n:' + waCs[l.wa_number_id].toLowerCase();   // v1.62.0: Nama CS di nomor WA
     const c = csNomor[l.wa_number_id];
     if (c?.length === 1) return c[0];
     return l.wa_number_id ? 'wa:' + l.wa_number_id : '-';
@@ -41,10 +44,14 @@ export async function render(el, { state }) {
   const label = (k) => {
     if (mode === 'cs') {
       if (k === '-') return { n: 'Tanpa CS', s: 'tercatat otomatis / sebelum v1.12' };
-      if (k.startsWith('wa:')) return { n: `Nomor ${waLabel[k.slice(3)] || 'WA'}`, s: (csNomor[k.slice(3)]?.length || 0) > 1 ? 'dipegang beberapa CS' : 'belum ada CS yang ditugaskan (Tim & Akses)' };
+      if (k.startsWith('n:')) {
+        const ids = state.wa.filter((w) => waCs[w.id]?.toLowerCase() === k.slice(2));
+        return { n: waCs[ids[0].id], s: 'CS nomor ' + ids.map((w) => w.label).join(', ') };
+      }
+      if (k.startsWith('wa:')) return { n: waLabel[k.slice(3)] || 'Nomor WA', s: (csNomor[k.slice(3)]?.length || 0) > 1 ? 'dipegang beberapa CS' : 'belum ada CS yang ditugaskan (Tim & Akses)' };
       const m = who[k]; return { n: m?.nama || m?.email || 'Anggota', s: m?.jabatan || m?.email || '' };
     }
-    return { n: k === '-' ? 'Tanpa nomor' : (waLabel[k] || 'Nomor'), s: k === '-' ? '' : 'nomor WA' };
+    return { n: k === '-' ? 'Tanpa nomor' : (waLabel[k] || 'Nomor'), s: k === '-' ? '' : waCs[k] ? 'CS: ' + waCs[k] : 'nomor WA' };
   };
 
   const g = {};
@@ -90,7 +97,7 @@ export async function render(el, { state }) {
       const L = label(x.k);
       const bar = ['A', 'B', 'C', 'D', 'E'].map((s) => x.st[s] ? `<i class="s${s}" style="flex:${x.st[s]}" title="${s} · ${TAHAP[s]}: ${x.st[s]}"></i>` : '').join('');
       return `<tr>
-        <td data-l="${mode === 'cs' ? 'CS' : 'Nomor'}"><div class="kin-who"><span class="avatar">${esc((L.n || '?')[0].toUpperCase())}</span><div><b>${esc(L.n)}</b><small>${esc(L.s)}</small></div></div></td>
+        <td data-l="${mode === 'cs' ? 'CS' : 'Nomor'}"><div class="kin-who">${avatarHtml(L.n, mode === 'cs' && who[x.k] ? _api.fotoUrl(x.k) : null)}<div><b>${esc(L.n)}</b><small>${esc(L.s)}</small></div></div></td>
         <td class="r" data-l="Chat"><b>${num(x.chat)}</b></td>
         <td data-l="Tahap"><div class="stbar">${bar}</div></td>
         <td class="r" data-l="Closing"><b>${num(x.close)}</b> <span class="badge ${x.rate >= 0.25 ? 'ok' : x.rate >= 0.15 ? 'warn' : 'bad'}">${pct(x.close, x.chat)}</span></td>
@@ -205,7 +212,7 @@ async function closingRateWa(el, state, from, to) {
     </div>
     <table class="tbl kin"><thead><tr><th>Nomor / cabang</th><th class="r">Chat terhitung</th>${aktif.map((k) => `<th class="r">${SUMBER_CR[k]}</th>`).join('')}<th class="r">Closing</th><th class="r">Ke closing</th><th class="r">Di luar aturan</th></tr></thead>
     <tbody>${list.map((x) => `<tr>
-      <td data-l="Nomor"><div class="kin-who"><span class="avatar">${esc(((waLabel[x.k] || '?')[0] || '?').toUpperCase())}</span><div><b>${esc(waLabel[x.k] || 'Tanpa nomor')}</b><small>nomor WA</small></div></div></td>
+      <td data-l="Nomor"><div class="kin-who"><span class="avatar">${esc(((waLabel[x.k] || '?')[0] || '?').toUpperCase())}</span><div><b>${esc(waLabel[x.k] || 'Tanpa nomor')}</b><small>${esc(state.wa.find((w) => w.id === x.k)?.cs_nama ? 'CS: ' + state.wa.find((w) => w.id === x.k).cs_nama : 'nomor WA')}</small></div></div></td>
       <td class="r" data-l="Chat terhitung"><b>${num(x.masuk)}</b></td>
       ${aktif.map((k) => `<td class="r" data-l="${SUMBER_CR[k]}">${x.sb[k] ? `${num(x.sbc[k] || 0)}/${num(x.sb[k])} <small class="muted">${pct(x.sbc[k] || 0, x.sb[k])}</small>` : '<span class="muted">–</span>'}</td>`).join('')}
       <td class="r" data-l="Closing"><b>${num(x.close)}</b> <span class="badge ${x.masuk && x.close / x.masuk >= 0.25 ? 'ok' : x.masuk && x.close / x.masuk >= 0.15 ? 'warn' : 'bad'}">${pct(x.close, x.masuk)}</span></td>

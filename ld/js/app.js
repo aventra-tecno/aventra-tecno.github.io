@@ -6,7 +6,7 @@ import { tombolInstall, pasangInstall } from './pwa.js';
 import { terapkanBidang, bukaKuisBidang } from './bidang.js';
 import { showLogin as loginPage, stopLogin, langkah } from './login.js';
 import { APP_VERSION, DEMO } from './config.js';
-import { esc, icon, toast, modal, isPro, $, $$, RANGE_LABEL, customLabel, range, ymdLocal, metaDates, tzBeda } from './ui.js';
+import { esc, icon, toast, modal, isPro, avatarHtml, $, $$, RANGE_LABEL, customLabel, range, ymdLocal, metaDates, tzBeda } from './ui.js';
 
 export const state = {
   user: null, tenants: [], tenant: null, role: 'cs', nama: null, jabatan: null, menus: null, wa: [],
@@ -282,8 +282,8 @@ function renderShell() {
         </div>
       </div>
       <nav class="side-nav">${navHtml(pages)}</nav>
-      <div class="side-foot">
-        <button class="me" id="meBtn" title="Akun saya · usul fitur & lapor bug"><span class="avatar">${esc(initial)}</span><div>
+      <div class="side-foot ${paketHtml() ? '' : 'tanpa-paket'}">
+        <button class="me" id="meBtn" title="Akun saya · usul fitur & lapor bug">${avatarHtml(initial, fotoSaya())}<div>
           <b>${esc(state.nama || 'Tanpa nama')}</b><small>${esc(state.user?.email ?? '')}</small>
           <small class="me-role">${esc(state.jabatan || roleLbl)} · v${APP_VERSION}${DEMO ? ' · DEMO' : ''}</small></div></button>
         ${paketHtml()}
@@ -300,6 +300,7 @@ function renderShell() {
           <div class="seg" id="periodSeg">${Object.entries(RANGE_LABEL).map(([k, v]) => `<button data-p="${k}" class="${k === state.period ? 'on' : ''}">${v}</button>`).join('')}<button data-p="custom" class="pickdate ${state.period.startsWith('custom:') ? 'on' : ''}">${icon('calendar')}<span>${esc(customLabel(state.period))}</span></button></div>
           <button class="tgl-m" id="tglBtn" aria-label="Pilih periode">${icon('calendar')}<span>${esc(labelPeriode(state.period))}</span></button>
           <div class="bell-box" id="bellBox"></div>
+          ${akunBoxHtml(false)}
         </div>
       </header>
       ${state.setting?.pengumuman ? `<div class="pengumuman">${icon('bell')}<span>${esc(state.setting.pengumuman)}</span></div>` : ''}
@@ -310,28 +311,8 @@ function renderShell() {
 
   drawSync();
   pasangLonceng($('#bellBox'), state.tenant.id);
-  $('#meBtn').onclick = () => {
-    const m = modal('Akun saya', `<div class="mk-akun"><button type="button" class="btn" data-mk="fitur">${icon('spark')}Usul fitur</button><button type="button" class="btn" data-mk="bug">${icon('bug')}Lapor bug</button></div>
-      <form class="form" id="nf"><label>Nama<input name="nama" required value="${esc(state.nama || '')}" placeholder="mis. Akhmad Janni"></label>
-      <p class="muted small">Tampil di pojok kiri bawah dan di daftar Tim & Akses.</p><button class="btn primary block">Simpan nama</button></form>
-      <form class="form mt" id="pwf"><div class="field-lbl">Ubah password</div>
-        <input name="p1" type="password" required minlength="6" autocomplete="new-password" placeholder="Password baru (min. 6 karakter)">
-        <input name="p2" type="password" required minlength="6" autocomplete="new-password" placeholder="Ulangi password baru">
-        <button class="btn block">Simpan password baru</button></form>`);
-    m.el.querySelectorAll('[data-mk]').forEach((b) => (b.onclick = () => { m.close(); bukaMasukan(state, b.dataset.mk); }));
-    const pw = m.el.querySelector('#pwf');
-    pw.onsubmit = async (e) => {
-      e.preventDefault(); if (!pw.reportValidity()) return;
-      if (pw.p1.value !== pw.p2.value) return toast('Password tidak sama', 'err');
-      try { await api.updatePassword(pw.p1.value); pw.reset(); toast('Password diperbarui'); } catch (err) { toast(err.message, 'err'); }
-    };
-    const f = m.el.querySelector('#nf');
-    f.onsubmit = async (e) => {
-      e.preventDefault();
-      try { await api.renameMe(state.tenant.id, f.nama.value.trim()); state.nama = f.nama.value.trim(); m.close(); renderShell(); route(); } catch (err) { toast(err.message, 'err'); }
-    };
-    setTimeout(() => f.nama.focus(), 50);
-  };
+  pasangAkun(false);
+  $('#meBtn').onclick = () => bukaAkun();
   $('#logout').onclick = async () => { await api.signOut(); location.hash = ''; boot(); };
   const side = $('#side'), scrim = $('#scrim');
   const toggle = (open) => { side.classList.toggle('open', open); scrim.classList.toggle('show', open); };
@@ -452,13 +433,93 @@ export function lembar(judul, html) {
   window.addEventListener('hashchange', tutup);
   return { el: w, tutup };
 }
+
+// ---------------------------------------------------------------- v1.62.0: akun di pojok kanan atas + foto profil
+const fotoSaya = () => (DEMO ? api.fotoUrl('demo') : state.user?.user_metadata?.foto_v ? api.fotoUrl(state.user.id, state.user.user_metadata.foto_v) : null);
+async function potongFoto(file) {
+  const img = await createImageBitmap(file).catch(() => { throw new Error('File bukan gambar'); });
+  const S = 256, sisi = Math.min(img.width, img.height), cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  cv.getContext('2d').drawImage(img, (img.width - sisi) / 2, (img.height - sisi) / 2, sisi, sisi, 0, 0, S, S);
+  return new Promise((ok) => cv.toBlob(ok, 'image/webp', 0.85));
+}
+function akunBoxHtml(sa) {
+  const roleLbl = { owner: 'Owner', admin: 'Admin', cs: 'CS' }[state.role] || state.role;
+  const nama = sa ? 'Super Admin' : (state.nama || 'Tanpa nama');
+  const btn = (a, ic, t, cls = '') => `<button type="button" class="ak-item ${cls}" data-ak="${a}">${icon(ic)}<span>${t}</span></button>`;
+  return `<div class="akun-box">
+    <button type="button" class="akun-btn" id="akunBtn" aria-label="Akun saya" aria-expanded="false">${avatarHtml(sa ? 'S' : (state.nama || state.user?.email), sa ? null : fotoSaya())}<i class="akun-chev">${icon('chev')}</i></button>
+    <div class="akun-panel" id="akunPanel" hidden>
+      <div class="ak-head">${avatarHtml(sa ? 'S' : (state.nama || state.user?.email), sa ? null : fotoSaya(), 'lg')}<div><b>${esc(nama)}</b><small>${esc(state.user?.email || '')}</small>
+        ${sa ? '' : `<small class="ak-role">${esc(state.jabatan || roleLbl)} · ${esc(state.tenant?.nama || '')}</small>`}</div></div>
+      <div class="ak-list">
+        ${sa ? (state.tenants?.length ? `<a class="ak-item" href="#/ringkasan">${icon('store')}<span>Buka aplikasi bisnis</span></a>` : '')
+    : btn('akun', 'edit', 'Akun & foto profil') + btn('fitur', 'spark', 'Usul fitur') + btn('bug', 'bug', 'Lapor bug')}
+        ${tombolInstall('ak-item ak-install', 'Install aplikasi')}
+        ${btn('keluar', 'out', 'Keluar', 'ak-keluar')}
+      </div>
+      <div class="ak-ver">Aventra Leads v${APP_VERSION}${DEMO ? ' · DEMO' : ''}</div>
+    </div></div>`;
+}
+function pasangAkun(sa) {
+  const b = $('#akunBtn'), p = $('#akunPanel'); if (!b) return;
+  const buka = (on) => { p.hidden = !on; b.classList.toggle('on', on); b.setAttribute('aria-expanded', on); };
+  b.onclick = (e) => { e.stopPropagation(); buka(p.hidden); };
+  if (!pasangAkun.sekali) {
+    pasangAkun.sekali = true;
+    const tutup = (e) => { const P = $('#akunPanel'); if (P && !P.hidden && !(e && P.contains(e.target))) { P.hidden = true; $('#akunBtn')?.classList.remove('on'); } };
+    document.addEventListener('click', tutup); addEventListener('hashchange', () => tutup());
+  }
+  pasangInstall(p);
+  p.querySelectorAll('[data-ak]').forEach((x) => (x.onclick = async () => {
+    buka(false);
+    const a = x.dataset.ak;
+    if (a === 'keluar') { await api.signOut(); location.hash = ''; boot(); }
+    else if (a === 'akun') bukaAkun();
+    else bukaMasukan(state, a);
+  }));
+}
+function bukaAkun() {
+    const foto = fotoSaya();
+    const m = modal('Akun saya', `<div class="foto-ed">${avatarHtml(state.nama || state.user?.email, foto, 'xl')}
+        <div class="foto-aksi"><label class="btn sm">${icon('image')}${foto ? 'Ganti foto' : 'Pilih foto profil'}<input type="file" accept="image/*" id="fotoIn" hidden></label>
+          ${foto ? `<button type="button" class="btn sm danger-ghost" id="fotoDel">${icon('trash')}Hapus</button>` : ''}
+          <small class="muted">Otomatis dipotong persegi.</small></div></div>
+      <div class="mk-akun"><button type="button" class="btn" data-mk="fitur">${icon('spark')}Usul fitur</button><button type="button" class="btn" data-mk="bug">${icon('bug')}Lapor bug</button></div>
+      <form class="form" id="nf"><label>Nama<input name="nama" required value="${esc(state.nama || '')}" placeholder="mis. Akhmad Janni"></label>
+      <p class="muted small">Tampil di pojok kanan atas dan di daftar Tim & Akses.</p><button class="btn primary block">Simpan nama</button></form>
+      <form class="form mt" id="pwf"><div class="field-lbl">Ubah password</div>
+        <input name="p1" type="password" required minlength="6" autocomplete="new-password" placeholder="Password baru (min. 6 karakter)">
+        <input name="p2" type="password" required minlength="6" autocomplete="new-password" placeholder="Ulangi password baru">
+        <button class="btn block">Simpan password baru</button></form>`);
+    m.el.querySelectorAll('[data-mk]').forEach((b) => (b.onclick = () => { m.close(); bukaMasukan(state, b.dataset.mk); }));
+    const pw = m.el.querySelector('#pwf');
+    pw.onsubmit = async (e) => {
+      e.preventDefault(); if (!pw.reportValidity()) return;
+      if (pw.p1.value !== pw.p2.value) return toast('Password tidak sama', 'err');
+      try { await api.updatePassword(pw.p1.value); pw.reset(); toast('Password diperbarui'); } catch (err) { toast(err.message, 'err'); }
+    };
+    const f = m.el.querySelector('#nf');
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      try { await api.renameMe(state.tenant.id, f.nama.value.trim()); state.nama = f.nama.value.trim(); m.close(); renderShell(); route(); } catch (err) { toast(err.message, 'err'); }
+    };
+    const fi = m.el.querySelector('#fotoIn');
+    fi.onchange = async () => {
+      const file = fi.files[0]; if (!file) return;
+      try { toast('Mengunggah foto…'); state.user = await api.simpanFoto(await potongFoto(file)); m.close(); toast('Foto profil disimpan'); renderShell(); route(); }
+      catch (err) { toast(/bucket|not found|row-level/i.test(err.message) ? 'Jalankan update-1.62.sql dulu' : err.message, 'err'); }
+    };
+    const fd = m.el.querySelector('#fotoDel');
+    if (fd) fd.onclick = async () => { try { state.user = await api.hapusFoto(); m.close(); toast('Foto dihapus'); renderShell(); route(); } catch (err) { toast(err.message, 'err'); } };
+}
 function lainnyaBisnis(pages) {
   const id = (location.hash.replace(/^#\/?/, '').split('?')[0]) || 'ringkasan';
   const roleLbl = { owner: 'Owner', admin: 'Admin', cs: 'CS' }[state.role] || state.role;
   const item = (p) => `<a class="ik-item ${p.id === id ? 'on' : ''}" href="#/${p.id}"><i>${icon(p.icon)}</i><span>${esc(PENDEK[p.id] || p.pendek || p.label)}</span></a>`;
   const lepas = pages.filter((p) => !p.grup);
   const html = `
-    <div class="sheet-akun"><span class="avatar">${esc((state.nama || state.user?.email || '?').trim()[0].toUpperCase())}</span>
+    <div class="sheet-akun">${avatarHtml(state.nama || state.user?.email, fotoSaya())}
       <div class="grow"><b>${esc(state.nama || 'Tanpa nama')}</b><small>${esc(state.jabatan || roleLbl)} · ${esc(state.user?.email || '')}</small></div>
       <button class="btn sm" data-a="nama">${icon('edit')}</button></div>
     <div class="mk-akun"><button class="btn" data-mk="fitur">${icon('spark')}Usul fitur</button><button class="btn" data-mk="bug">${icon('bug')}Lapor bug</button></div>
@@ -475,7 +536,7 @@ function lainnyaBisnis(pages) {
   const sh = lembar('Menu lainnya', html);
   sh.el.querySelectorAll('[data-biz]').forEach((b) => (b.onclick = () => { sh.tutup(); if (b.dataset.biz !== state.tenant.id) gantiBisnis(b.dataset.biz); }));
   const tb = sh.el.querySelector('[data-a=tambah]'); if (tb) tb.onclick = () => { sh.tutup(); tambahBisnis(); };
-  sh.el.querySelector('[data-a=nama]').onclick = () => { sh.tutup(); $('#meBtn').click(); };
+  sh.el.querySelector('[data-a=nama]').onclick = () => { sh.tutup(); bukaAkun(); };
   sh.el.querySelectorAll('[data-mk]').forEach((b) => (b.onclick = () => { sh.tutup(); bukaMasukan(state, b.dataset.mk); }));
   pasangInstall(sh.el);
   sh.el.querySelector('[data-a=keluar]').onclick = async () => { sh.tutup(); await api.signOut(); location.hash = ''; boot(); };
@@ -619,7 +680,7 @@ function renderSA() {
         <div class="brand-frame">${logo(LOGO_LIGHT, 'brand-logo')}<span class="brand-app sa">Super Admin</span>${tombolCiut()}</div>
       </div>
       <nav class="side-nav">${SA_MENU.map((m) => `<a href="#/sa/${m.id}" data-page="${m.id}"><i class="nav-ic">${icon(m.icon)}</i><span>${m.label}</span><em class="nav-go">${icon('chev')}</em></a>`).join('')}</nav>
-      <div class="side-foot">
+      <div class="side-foot sa-foot">
         <div class="me"><span class="avatar">${esc(initial)}</span><div><b>Super Admin</b><small>${esc(state.user?.email ?? '')}</small>
           <small class="me-role">v${APP_VERSION}${DEMO ? ' · DEMO' : ''}</small></div></div>
         ${state.tenants?.length ? `<a class="btn out block" href="#/ringkasan">${icon('store')}Buka aplikasi bisnis</a>` : ''}
@@ -631,7 +692,7 @@ function renderSA() {
       <header class="top">
         <button class="icon-btn only-m" id="menuBtn" aria-label="Menu">${icon('menu')}</button>
         <div class="top-title"><h1 id="pageTitle"></h1><small>Panel Super Admin · semua pengguna Aventra Leads</small></div>
-        <div class="top-right"><div class="bell-box" id="bellBox"></div></div>
+        <div class="top-right"><div class="bell-box" id="bellBox"></div>${akunBoxHtml(true)}</div>
       </header>
       <main id="page" class="page"></main>
     </div>
@@ -646,6 +707,7 @@ function renderSA() {
   $('#logout').onclick = async () => { await api.signOut(); location.hash = ''; boot(); };
   $('#botLain').onclick = () => lainnyaSA();
   pasangLonceng($('#bellBox'), 'sa');
+  pasangAkun(true);
 }
 async function routeSA() {
   const id = location.hash.replace(/^#\/sa\/?/, '').split('?')[0];

@@ -3,7 +3,7 @@
 // lalu aplikasi menawarkan "Muat ulang". Library dari esm.sh ikut disimpan.
 // v1.60.0: pindah ke app.aventra.id/ld/ — nama cache berawalan 'lead-' & hanya membersihkan cache sendiri
 // (cache browser dipakai bersama aplikasi lain di app.aventra.id, mis. /app/sp/)
-const VERSION = 'lead-1.61.1';
+const VERSION = 'lead-1.62.0';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'js/app.js', 'js/api.js', 'js/ui.js', 'js/config.js',
   'js/pages/ringkasan.js', 'js/pages/funnel.js', 'js/pages/leads.js', 'js/pages/klik.js', 'js/pages/log.js', 'js/pages/pengaturan.js', 'js/pages/tim.js', 'js/pages/kinerja.js', 'js/pages/inbox.js', 'js/pages/pantau.js', 'js/pages/datachat.js', 'js/pages/superadmin.js', 'js/lonceng.js', 'js/pixel.js', 'js/login.js', 'js/masukan.js', 'js/pwa.js', 'js/tutorial.js', 'js/bidang.js',
   'img/icon-192.png', 'img/icon-512.png', 'img/logo-full-light.png', 'img/logo-full.png', 'img/favicon.ico'];

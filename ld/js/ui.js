@@ -238,3 +238,6 @@ export function klikUnik(clicks, linked = new Set()) {
 export const isPro = (t) => t?.plan === 'pro' && (!t.plan_until || Date.parse(t.plan_until) > Date.now());
 export const kunciPro = (judul) => `<div class="card pro-lock"><h3>${judul}</h3>
   <p class="muted">Aktif setelah bisnis ini berlangganan. Pilih paket di Pengaturan › Langganan.</p></div>`;
+
+// v1.62.0: avatar (foto profil bila ada, cadangan huruf awal)
+export const avatarHtml = (nama, foto, cls = '') => `<span class="avatar ${cls}">${esc((String(nama || '?').trim()[0] || '?').toUpperCase())}${foto ? `<img src="${esc(foto)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>`;

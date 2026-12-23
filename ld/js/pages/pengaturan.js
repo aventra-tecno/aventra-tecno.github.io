@@ -470,7 +470,7 @@ async function wa(el, ctx) {
       const beda = s?.status === 'terhubung' && s.phone && nHp(s.phone) !== nHp(w.phone);
       return `<div class="card wa-card" data-w="${w.id}">
         <div class="wa-card-top">
-          <div class="wa-id"><span class="wa-ic">${icon('chat')}</span><div><b>${esc(w.label)}</b><small>+${esc(nHp(w.phone))}</small></div></div>
+          <div class="wa-id"><span class="wa-ic">${icon('chat')}</span><div><b>${esc(w.label)}${w.cs_nama ? ` <span class="wa-cs">· ${esc(w.cs_nama)}</span>` : ''}</b><small>+${esc(nHp(w.phone))}</small></div></div>
           <div class="wa-badges">${w.aktif ? '<span class="badge ok" title="Dipakai tombol WA di landing page">Landing aktif</span>' : '<span class="badge">Landing nonaktif</span>'}
             <span class="badge ${cls}" title="Status sambungan scan QR (baca chat otomatis)">${icon('chat')}${lbl}</span></div>
         </div>
@@ -544,6 +544,7 @@ async function wa(el, ctx) {
     const m = modal(w.id ? 'Ubah nomor WA' : 'Tambah nomor WA', `<form class="form" id="wf">
       <div class="row2"><label>Label (mis. SBY)<input name="label" required value="${esc(w.label || '')}"></label>
       <label>Nomor WA<input name="phone" required inputmode="tel" value="${esc(w.phone || '')}" placeholder="0857xxxx"></label></div>
+      <label>Nama CS yang pegang nomor ini<input name="cs_nama" maxlength="60" value="${esc(w.cs_nama || '')}" placeholder="mis. Rina (boleh kosong)"></label>
       <label>Template pesan<textarea name="template" rows="3" required>${esc(w.template || `Halo ${t.nama}, saya mau pesan. Kode promo: {kode} ({promo})`)}</textarea></label>
       <label class="check"><input type="checkbox" name="aktif" ${w.aktif !== false ? 'checked' : ''}> Aktif di tombol WA landing page</label>
       <div class="btn-row">
@@ -558,13 +559,15 @@ async function wa(el, ctx) {
       const mauScan = e.submitter?.dataset.scan === '1';
       try {
         const row = { label: f.label.value.trim().toUpperCase(), phone: f.phone.value, template: f.template.value.trim(), aktif: f.aktif.checked };
+        const csN = f.cs_nama.value.trim();
+        if (csN || w.cs_nama) row.cs_nama = csN || null;   // kolom dari update-1.62.sql
         const baru = await api.saveWa(w.id ? { id: w.id, ...row } : { tenant_id: t.id, ...row });
         if (w.id) { const s = (await api.waSessions(t.id).catch(() => [])).find((x) => x.wa_number_id === w.id); if (s && s.label !== row.label) api.linkWaSession(s.id, w.id, row.label).catch(() => {}); }
         m.close(); await loadTenantData();
         if (mauScan && baru?.id) { try { await scan(baru, null); toast('Tersimpan. Menyiapkan QR…'); } catch (err) { toast(err.message, 'err'); } }
         else toast('Tersimpan');
         draw(true);
-      } catch (err) { toast(err.message, 'err'); }
+      } catch (err) { toast(/cs_nama/.test(err.message) ? 'Jalankan update-1.62.sql dulu untuk Nama CS' : err.message, 'err'); }
     };
     const d = m.el.querySelector('#del');
     if (d) d.onclick = async () => { if (!confirm('Hapus nomor ini?')) return; await api.deleteWa(w.id); m.close(); await loadTenantData(); draw(true); };

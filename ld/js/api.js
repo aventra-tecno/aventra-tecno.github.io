@@ -25,6 +25,18 @@ const real = {
     must(await c.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }));
   },
   async updatePassword(pw) { const c = await client(); must(await c.auth.updateUser({ password: pw })); },
+  // v1.62.0: foto profil → Storage bucket "avatar" (<user_id>.webp); versi disimpan di user_metadata.foto_v
+  fotoUrl(uid, v) { return uid ? `${SUPABASE_URL}/storage/v1/object/public/avatar/${uid}.webp${v ? '?v=' + v : ''}` : null; },
+  async simpanFoto(blob) {
+    const c = await client(); const uid = (await c.auth.getSession()).data.session.user.id;
+    must(await c.storage.from('avatar').upload(`${uid}.webp`, blob, { upsert: true, contentType: 'image/webp', cacheControl: '60' }));
+    return must(await c.auth.updateUser({ data: { foto_v: Date.now() } })).user;
+  },
+  async hapusFoto() {
+    const c = await client(); const uid = (await c.auth.getSession()).data.session.user.id;
+    await c.storage.from('avatar').remove([`${uid}.webp`]);
+    return must(await c.auth.updateUser({ data: { foto_v: null } })).user;
+  },
 
   async tenants() { const c = await client(); return must(await c.from('tenants').select('*').order('created_at')); },
   async createTenant(nama, prefix) { const c = await client(); return must(await c.rpc('buat_tenant', { p_nama: nama, p_prefix: prefix })); },
@@ -347,7 +359,7 @@ const D = (() => {
     public_key: 'pk_demo1234567890abcdef', pixel_id: '123456789012345', test_event_code: 'TEST40462', pixel_browser: true, vc_name: 'Pijat Panggilan Surabaya', created_at: new Date(now - 30 * 864e5).toISOString() };
   const wa = [
     { id: 'w1', tenant_id: tid, label: 'SBY', phone: '6285778082138', template: 'Halo Mahyra Surabaya, saya mau pijat. Kode promo: {kode} ({promo})', aktif: true },
-    { id: 'w2', tenant_id: tid, label: 'MLG', phone: '6285645188603', template: 'Halo Mahyra Malang, saya mau pijat. Kode promo: {kode} ({promo})', aktif: true },
+    { id: 'w2', tenant_id: tid, label: 'MLG', cs_nama: 'Sari', phone: '6285645188603', template: 'Halo Mahyra Malang, saya mau pijat. Kode promo: {kode} ({promo})', aktif: true },
   ];
   const ads = [
     { ad_id: '120210001', ad_name: 'FBM 90 Menit - Reels', campaign_name: 'Sales LP Mahyra' },
@@ -477,7 +489,7 @@ const D = (() => {
     { kode: 'scale', nama: 'Scale', slogan: 'Untuk banyak bisnis / cabang besar', batas_wa: 20, batas_bisnis: 10, api: true, zoom_iklan: true, grup: true, urut: 3, aktif: true }];
   const tg = [{ id: 'tg1', chat_id: '-100123', nama: 'Grup Owner Mahyra', aktif: true, created_at: new Date(now - 2 * 864e5).toISOString() }];
   const tagihan = [{ id: 'g1', paket: 'pro_1', nama_paket: 'Growth 1 bulan', harga: 199000, hari: 30, status: 'lunas', created_at: new Date(now - 20 * 864e5).toISOString(), lunas_at: new Date(now - 20 * 864e5).toISOString() }];
-  return { tenant, wa, clicks, leads, events, keys, insights, team, wa_sessions, tg, tagihan, setting, sa, tingkat, notifSA, notifBisnis, dibaca, masukan, adsToken: new Date(now - 3 * 864e5).toISOString(), token: new Date(now - 5 * 864e5).toISOString(), session: { user: { email: 'akhmad@contoh.id' } } };
+  return { tenant, wa, clicks, leads, events, keys, insights, team, wa_sessions, tg, tagihan, setting, sa, tingkat, notifSA, notifBisnis, dibaca, masukan, adsToken: new Date(now - 3 * 864e5).toISOString(), token: new Date(now - 5 * 864e5).toISOString(), session: { user: { id: 'demo', email: 'akhmad@contoh.id', user_metadata: {} } } };
 })();
 const inRange = (iso, f, t) => iso >= f && iso < t;
 const sortDesc = (a) => a.slice().sort((x, y) => (x.created_at < y.created_at ? 1 : -1));
@@ -582,6 +594,9 @@ const demo = {
   async signOut() { D.session = null; },
   async resetPassword() { await wait(); },
   async updatePassword() { await wait(); },
+  fotoUrl(uid) { return uid === 'demo' ? localStorage.getItem('ld_demo_foto') : null; },
+  async simpanFoto(blob) { const r = await new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(blob); }); localStorage.setItem('ld_demo_foto', r); D.session.user.user_metadata = { foto_v: Date.now() }; return D.session.user; },
+  async hapusFoto() { localStorage.removeItem('ld_demo_foto'); D.session.user.user_metadata = {}; return D.session.user; },
   async tenants() { return [D.tenant]; },
   async createTenant() { return D.tenant.id; },
   async updateTenant(id, p) { Object.assign(D.tenant, p); },

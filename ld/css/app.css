@@ -1715,3 +1715,36 @@ html.fx-jeda .info-dot::after { animation-play-state: paused; }
   .kh-isi { flex-basis: calc(100% - 40px); }
   .kh-hero { flex-wrap: wrap; } .kh-hero > div { flex-basis: calc(100% - 60px); } .kh-hero .btn { margin-left: 58px; }
 }
+
+/* v1.62.0 — akun di pojok kanan atas, foto profil, nama CS per nomor */
+.avatar { position: relative; overflow: hidden; }
+.avatar > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.avatar.xl { width: 72px; height: 72px; font-size: 28px; }
+.akun-box { position: relative; }
+.akun-btn { display: flex; align-items: center; gap: 4px; height: 42px; padding: 0 8px 0 4px; border-radius: 12px; border: 1px solid var(--line, #E3EAE7); background: #fff; cursor: pointer; color: var(--navy-2, #13233F); }
+.akun-btn:hover, .akun-btn.on { background: #F2F6F4; }
+.akun-btn .avatar { width: 32px; height: 32px; font-size: 14px; }
+.akun-chev .ic { width: 14px; height: 14px; transform: rotate(90deg); transition: transform .15s; opacity: .6; }
+.akun-btn.on .akun-chev .ic { transform: rotate(-90deg); }
+.akun-panel { position: absolute; right: 0; top: calc(100% + 8px); width: 290px; background: #fff; border: 1px solid var(--line, #E3EAE7); border-radius: 16px; box-shadow: 0 18px 50px rgba(15, 30, 40, .22); z-index: 62; overflow: hidden; color: var(--text, #1B2A26); }
+.akun-panel[hidden] { display: none !important; }
+.ak-head { display: flex; gap: 12px; align-items: center; padding: 16px; border-bottom: 1px solid var(--line, #E3EAE7); background: linear-gradient(135deg, #F1FBF5, #fff); }
+.ak-head > div { min-width: 0; } .ak-head b { display: block; font-size: 14.5px; }
+.ak-head small { display: block; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.ak-head .ak-role { color: #0E7C3A; font-weight: 700; margin-top: 2px; }
+.ak-list { display: grid; padding: 6px; }
+.ak-list .ak-item, .akun-panel .btn.ak-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: 10px; background: none; box-shadow: none; color: inherit; font: inherit; font-size: 13.5px; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; justify-content: flex-start; min-height: 0; height: auto; }
+.ak-list .ak-item:hover { background: #F2F6F4; }
+.ak-list .ak-item .ic { width: 17px; height: 17px; opacity: .75; }
+.ak-list .ak-keluar { color: #B42318; border-top: 1px solid #F0F3F2; border-radius: 0 0 10px 10px; margin-top: 4px; }
+.ak-list .ak-keluar:hover { background: #FDECEC; }
+.ak-ver { padding: 9px 16px; font-size: 11.5px; color: #8A9A94; border-top: 1px solid var(--line, #E3EAE7); background: #FAFCFB; }
+.foto-ed { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
+.foto-aksi { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .foto-aksi small { flex-basis: 100%; }
+.foto-aksi label.btn { cursor: pointer; }
+.wa-cs { font-weight: 600; color: var(--muted); font-size: .92em; }
+@media (min-width: 901px) {
+  .side-foot .me, .side-aksi { display: none !important; }
+  .side-foot.tanpa-paket, .side-foot.sa-foot { display: none !important; }
+}
+@media (max-width: 900px) { .akun-box { display: none !important; } }
