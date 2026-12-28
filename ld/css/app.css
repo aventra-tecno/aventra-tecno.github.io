@@ -1756,3 +1756,11 @@ html.fx-jeda .info-dot::after { animation-play-state: paused; }
 .info-dot:hover::before, .info-dot:focus-visible::before { background: #B91C1C; transform: scale(1.08); }
 @keyframes infoSeru { 0% { transform: scale(1); opacity: .55; } 80%, 100% { transform: scale(1.9); opacity: 0; } }
 .info-dot::after { animation-name: infoSeru; }
+
+/* v1.62.4 — tanda "!" lebih kecil & pudar, satu per kelompok */
+.info-dot { width: 14px; height: 14px; margin-left: 5px; }
+.info-dot::before { width: 14px; height: 14px; font-size: 9.5px; background: #E88B8B; box-shadow: none; }
+.info-dot::after { width: 14px; height: 14px; background: #E88B8B; opacity: .4; }
+.info-dot:hover::before, .info-dot:focus-visible::before { background: #D45C5C; transform: none; }
+.info-grup section + section { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line, #E3EAE7); }
+.info-grup h4 { margin: 0 0 6px; font-size: 14px; }

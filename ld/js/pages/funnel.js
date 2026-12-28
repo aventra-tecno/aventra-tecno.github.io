@@ -65,12 +65,16 @@ const INFO = {
   p_naik: ['Rasio yang perlu dinaikkan', '<p>Kalau CPA perkiraan masih di atas target, ini nilai yang dibutuhkan untuk <b>satu</b> rasio saja (rasio lain tetap) supaya CPA tepat di target.</p><p>Pilih yang paling mudah dinaikkan. Biasanya paling cepat: <b>Purchase</b> (perbaiki CS) atau <b>Contact</b> (perbaiki landing page). Tulisan "tidak mungkin (&gt;100%)" artinya rasio itu saja tidak cukup.</p>'],
   p_hari: ['Perkiraan per hari', '<p>Dengan budget harian yang diisi dan CPA perkiraan, ini perkiraan jumlah closing, omzet, dan laba bersih setelah iklan per hari.</p><p class="muted">Hanya perkiraan dari patokan, bukan angka aktual.</p>'],
 };
-const dot = (k) => `<button type="button" class="info-dot" data-info="${k}" aria-label="Penjelasan ${esc(INFO[k]?.[0] || '')}"></button>`;
+// v1.62.4: satu tanda per kelompok — beberapa kunci dipisah koma, pop-up menampilkan semuanya berurutan
+const dot = (k, judul) => `<button type="button" class="info-dot" data-info="${[].concat(k).join(',')}"${judul ? ` data-judul="${esc(judul)}"` : ''} aria-label="Penjelasan ${esc(judul || INFO[[].concat(k)[0]]?.[0] || '')}"></button>`;
 export function pasangInfo(root) {
   root.addEventListener('click', (e) => {
     const b = e.target.closest('[data-info]'); if (!b) return;
     e.preventDefault(); e.stopPropagation();
-    const [j, h] = INFO[b.dataset.info] || []; if (j) modal(j, `<div class="info-isi">${h}</div>`);
+    const ks = b.dataset.info.split(',').filter((k) => INFO[k]);
+    if (!ks.length) return;
+    if (ks.length === 1) { const [j, h] = INFO[ks[0]]; modal(j, `<div class="info-isi">${h}</div>`); return; }
+    modal(b.dataset.judul || 'Penjelasan', `<div class="info-isi info-grup">${ks.map((k) => `<section><h4>${INFO[k][0]}</h4>${INFO[k][1]}</section>`).join('')}</div>`);
   });
 }
 
@@ -175,10 +179,10 @@ export async function render(el, ctx) {
   </div>    </div>
     <aside class="fz-side">
     <form class="card" id="calc">
-      <div class="card-head flat"><h3>Kalkulator patokan</h3>
+      <div class="card-head flat"><h3>Kalkulator patokan<span id="dotBiz"></span></h3>
         <div class="seg" id="mode"><button type="button" data-m="web">Iklan ke website</button><button type="button" data-m="ctwa">Iklan CTWA</button></div></div>
       <div class="calc-grid" id="bizF"></div>
-      <h4 class="sub">Rasio tiap tahap funnel</h4>
+      <h4 class="sub">Rasio tiap tahap funnel<span id="dotStep"></span></h4>
       <div class="calc-grid" id="stepF"></div>
       ${isAdmin ? '<button class="btn primary" style="margin-top:12px">Simpan sebagai patokan</button>' : ''}
     </form>
@@ -188,9 +192,11 @@ export async function render(el, ctx) {
 
   pasangInfo(el);
   // ---------------------------------------------------------- kalkulator
-  const field = ([k, lbl, u, hint], v) => `<label><span>${lbl}${dot(k)}</span><div class="unit"><input name="${k}" ${u === 'Rp' ? 'data-rp inputmode="numeric"' : 'inputmode="decimal"'} value="${fmt(v, u)}"><b>${u}</b></div><small class="hint">${hint}</small></label>`;
+  const field = ([k, lbl, u, hint], v) => `<label><span>${lbl}</span><div class="unit"><input name="${k}" ${u === 'Rp' ? 'data-rp inputmode="numeric"' : 'inputmode="decimal"'} value="${fmt(v, u)}"><b>${u}</b></div><small class="hint">${hint}</small></label>`;
   const drawFields = () => {
     $('#bizF', el).innerHTML = BIZ.map((f) => field(f, T[f[0]])).join('');
+    $('#dotBiz', el).innerHTML = dot(BIZ.map((f) => f[0]), 'Isian kalkulator');
+    $('#dotStep', el).innerHTML = dot(STEPS[T.mode].map((f) => f[0]), 'Rasio tiap tahap funnel');
     $('#stepF', el).innerHTML = STEPS[T.mode].map(([k, lbl, rumus, hint]) => field([k, `${lbl} = ${rumus}`, '%', hint], T[k])).join('');
     el.querySelectorAll('#mode button').forEach((b) => b.classList.toggle('on', b.dataset.m === T.mode));
   };
@@ -211,17 +217,17 @@ export async function render(el, ctx) {
       : ['Maks CPC (link)', 'Maks biaya per chat', 'CPA target'];
     const maxKey = T.mode === 'web' ? ['p_cpc', 'p_lpv', 'p_wa', 'p_chat', 'p_cpa'] : ['p_cpc', 'p_chat', 'p_cpa'];
     $('#target', el).innerHTML = `
-      <div class="card-head flat"><h3>Hasil & patokan Ads Manager</h3></div>
-      <div class="formula">${dot('p_rumus')}CPA = CPM ÷ (1.000 × ${st.map(([, l]) => l).join(' × ')})<br>
+      <div class="card-head flat"><h3>Hasil & patokan Ads Manager${dot('p_rumus')}</h3></div>
+      <div class="formula">CPA = CPM ÷ (1.000 × ${st.map(([, l]) => l).join(' × ')})<br>
         = ${rp(T.cpm)} ÷ (1.000 × ${H.rates.map((r) => p1(r)).join(' × ')}) = <b>${rpx(H.cpaEst)}</b></div>
-      <h4 class="sub">Batas biaya per tahap (dari CPA target)${dot('p_batas')}</h4>
+      <h4 class="sub">Batas biaya per tahap (dari CPA target)${dot(['p_batas', 'p_cpm', ...maxKey], 'Batas biaya per tahap')}</h4>
       <table class="tbl compact"><tbody>
-        <tr><td>Maks CPM${dot('p_cpm')}</td><td class="r"><b>${rp(H.cpmMax)}</b></td></tr>
-        ${[...H.max.slice(1), H.cpaT].map((v, i) => `<tr><td>${maxLbl[i]}${dot(maxKey[i])}</td><td class="r"><b>${rp(v)}</b></td></tr>`).join('')}
+        <tr><td>Maks CPM</td><td class="r"><b>${rp(H.cpmMax)}</b></td></tr>
+        ${[...H.max.slice(1), H.cpaT].map((v, i) => `<tr><td>${maxLbl[i]}</td><td class="r"><b>${rp(v)}</b></td></tr>`).join('')}
       </tbody></table>
-      <h4 class="sub">${ok ? 'Sudah di bawah target. Batas aman tiap rasio:' : 'Supaya CPA = target, naikkan SALAH SATU rasio ini menjadi:'}${dot('p_naik')}</h4>
+      <h4 class="sub">${ok ? 'Sudah di bawah target. Batas aman tiap rasio:' : 'Supaya CPA = target, naikkan SALAH SATU rasio ini menjadi:'}${dot(['p_naik', 'p_hari'], 'Rasio & perkiraan per hari')}</h4>
       <table class="tbl compact"><tbody>${st.map(([k, l], i) => `<tr><td>${l}</td><td class="r">${p1(H.rates[i])} → <b class="${H.need[i] > 1 ? 'err-text' : ''}">${H.need[i] > 1 ? 'tidak mungkin (>100%)' : p1(H.need[i])}</b></td></tr>`).join('')}</tbody></table>
-      <div class="note ${ok ? 'ok' : 'warn'}" style="margin-top:12px">${dot('p_hari')}<div>Budget <b>${rp(T.budget)}/hari</b> ≈ <b>${H.closingHari.toFixed(1).replace('.', ',')} closing/hari</b>,
+      <div class="note ${ok ? 'ok' : 'warn'}" style="margin-top:12px"><div>Budget <b>${rp(T.budget)}/hari</b> ≈ <b>${H.closingHari.toFixed(1).replace('.', ',')} closing/hari</b>,
         omzet ${rp(H.closingHari * T.harga)}, laba bersih setelah iklan ${rp(H.closingHari * (H.laba - (Number.isFinite(H.cpaEst) ? H.cpaEst : 0)))}.</div></div>`;
   };
 
@@ -246,11 +252,11 @@ export async function render(el, ctx) {
     // ---- hasil (paling atas): patokan dari kalkulator + CPA aktual
     const cpaA = div(A.S, P), okEst = H.cpaEst <= H.cpaT;
     $('#hasil', el).innerHTML = `
-      ${tile('Laba kotor per order', rp(H.laba), 'sebelum biaya iklan', '', 'store', false, 'h_laba')}
-      ${tile('CPA impas', rp(H.laba), 'di atas ini rugi', 'bad', 'x', false, 'h_impas')}
-      ${tile('CPA target', rp(H.cpaT), `laba bersih ${rp(H.laba - H.cpaT)}/order`, 'ok', 'check', false, 'h_target')}
-      ${tile('CPA perkiraan', rpx(H.cpaEst), `${H.perK.toFixed(2).replace('.', ',')} closing / 1.000 tayangan`, okEst ? 'ok' : 'bad', 'funnel', false, 'h_perkiraan')}
-      ${tile('CPA aktual', rpx(cpaA), P ? `${num(P)} purchase · spend ${rp(A.S)}` : A.S ? `spend ${rp(A.S)}, belum purchase` : 'belum ada data', !Number.isFinite(cpaA) ? (A.S ? 'warn' : '') : cpaA <= H.cpaT ? 'ok' : cpaA <= H.laba ? 'warn' : 'bad', 'pulse', true, 'h_aktual')}`;
+      ${tile('Laba kotor per order', rp(H.laba), 'sebelum biaya iklan', '', 'store', false, ['h_laba', 'h_impas', 'h_target', 'h_perkiraan', 'h_aktual'])}
+      ${tile('CPA impas', rp(H.laba), 'di atas ini rugi', 'bad', 'x', false, null)}
+      ${tile('CPA target', rp(H.cpaT), `laba bersih ${rp(H.laba - H.cpaT)}/order`, 'ok', 'check', false, null)}
+      ${tile('CPA perkiraan', rpx(H.cpaEst), `${H.perK.toFixed(2).replace('.', ',')} closing / 1.000 tayangan`, okEst ? 'ok' : 'bad', 'funnel', false, null)}
+      ${tile('CPA aktual', rpx(cpaA), P ? `${num(P)} purchase · spend ${rp(A.S)}` : A.S ? `spend ${rp(A.S)}, belum purchase` : 'belum ada data', !Number.isFinite(cpaA) ? (A.S ? 'warn' : '') : cpaA <= H.cpaT ? 'ok' : cpaA <= H.laba ? 'warn' : 'bad', 'pulse', true, null)}`;
     $('#funnel', el).innerHTML = `
       <div class="fn-sum">
         ${sum('Jenis funnel', isCtwa ? 'CTWA' : 'Website')}${sum('Spend', A.S ? rp(A.S) : '-')}
@@ -359,7 +365,7 @@ export async function render(el, ctx) {
   };
 }
 
-const tile = (l, v, s, c, ic, main, k) => `<div class="htile ${c} ${main ? 'main' : ''}"><span class="h-ic">${icon(ic)}</span><div><small>${l}${k ? dot(k) : ''}</small><b>${v}</b><span>${s}</span></div></div>`;
+const tile = (l, v, s, c, ic, main, k) => `<div class="htile ${c} ${main ? 'main' : ''}"><span class="h-ic">${icon(ic)}</span><div><small>${l}${k ? dot(k, 'Arti kotak hasil') : ''}</small><b>${v}</b><span>${s}</span></div></div>`;
 const tgt = (l, v, s, c = '') => `<div class="tg ${c}"><small>${l}</small><b>${v}</b><span>${s}</span></div>`;
 const sum = (l, v) => `<div><small>${l}</small><b>${v}</b></div>`;
 
