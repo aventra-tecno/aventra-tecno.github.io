@@ -1748,3 +1748,11 @@ html.fx-jeda .info-dot::after { animation-play-state: paused; }
   .side-foot.tanpa-paket, .side-foot.sa-foot { display: none !important; }
 }
 @media (max-width: 900px) { .akun-box { display: none !important; } }
+
+/* v1.62.3 — tanda penjelasan jadi "!" merah (bukan titik), cincin berdenyut di belakangnya */
+.info-dot { width: 18px; height: 18px; }
+.info-dot::before { content: "!"; left: 0; top: 0; width: 18px; height: 18px; display: grid; place-items: center; color: #fff; font: 800 12px/1 system-ui, sans-serif; background: #E02424; box-shadow: 0 1px 3px rgba(224, 36, 36, .35); z-index: 1; }
+.info-dot::after { left: 0; top: 0; width: 18px; height: 18px; }
+.info-dot:hover::before, .info-dot:focus-visible::before { background: #B91C1C; transform: scale(1.08); }
+@keyframes infoSeru { 0% { transform: scale(1); opacity: .55; } 80%, 100% { transform: scale(1.9); opacity: 0; } }
+.info-dot::after { animation-name: infoSeru; }
