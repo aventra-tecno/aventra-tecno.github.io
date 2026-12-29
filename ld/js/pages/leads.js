@@ -104,9 +104,9 @@ export async function render(el, ctx) {
         <td data-l="Tahap">${paid ? '<span class="tag tE">E · Closing</span>'
           : `<select class="mini" data-f="stage">${['A', 'B', 'C', 'D'].map((k) => `<option value="${k}" ${l.stage === k ? 'selected' : ''}>${k} · ${TAHAP[k]}</option>`).join('')}</select>`}</td>
         <td data-l="Alasan">${paid ? '-' : `<select class="mini" data-f="alasan"><option value="">–</option>${Object.entries(ALASAN).map(([k, v]) => `<option value="${k}" ${String(l.alasan) === k ? 'selected' : ''}>${k} · ${v}</option>`).join('')}</select>`}</td>
-        <td data-l="Nilai · Meta" class="r">${!paid ? '<span class="muted">–</span>' : `<span class="nw">${rp(l.nilai)}</span> ${l.purchase_sent_at ? '<span class="badge ok">Terkirim</span>' : '<span class="badge bad">Gagal</span>'}`}</td>
+        <td data-l="Nilai · Meta" class="r">${!paid ? '<span class="muted">–</span>' : `<span class="nw">${rp(l.nilai)}</span> ${l.purchase_sent_at ? '<span class="badge ok">Terkirim</span>' : '<span class="badge bad">Gagal</span>'}${l.nilai_meta != null && l.nilai_meta !== l.nilai ? `<small class="muted block">ke Meta ${rp(l.nilai_meta)}${l.nilai_catatan ? ' · ' + esc(l.nilai_catatan) : ''}</small>` : l.nilai_catatan ? `<small class="muted block">${esc(l.nilai_catatan)}</small>` : ''}<small class="muted block">lunas ${esc(tglPendek(l.paid_at))}</small>`}</td>
         <td class="act">${!paid ? '<button class="btn green sm" data-a="lunas">Lunas</button>'
-          : !l.purchase_sent_at ? '<button class="btn sm" data-a="ulang">Kirim ulang</button>' : ''}</td>
+          : `${!l.purchase_sent_at ? '<button class="btn sm" data-a="ulang">Kirim ulang</button>' : ''}<button class="btn sm" data-a="ubahlunas" title="Ubah nominal (cancel/refund) atau tanggal pelunasan">${icon('edit')}Ubah</button>`}</td>
       </tr>`;
     }).join('') || '<tr><td colspan="9" class="empty">Tidak ada chat di periode / filter ini</td></tr>';
     $('#pager', el).innerHTML = pagerHtml(pg);
@@ -145,6 +145,7 @@ export async function render(el, ctx) {
     if (b.dataset.a === 'lunas') openPaidModal(lead, leads, () => ctx.refresh());
     if (b.dataset.a === 'ulang') sendPaid(lead.id, lead.nilai, () => ctx.refresh());
     if (b.dataset.a === 'pel') openPelanggan(lead, () => draw());
+    if (b.dataset.a === 'ubahlunas') openUbahLunas(lead, () => ctx.refresh());
   };
 }
 
@@ -281,6 +282,33 @@ export async function openLeadModal(state, { click = null } = {}, onDone) {
 }
 
 // ------------------------------------------------------------------ MODAL: lunas
+const tglPendek = (iso) => (iso ? new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) : '');
+
+// v1.63.0: ubah nominal (cancel / refund) & tanggal pelunasan setelah Lunas. Event Purchase di Meta tidak ikut berubah.
+export function openUbahLunas(lead, onDone) {
+  const tgl = lead.paid_at ? ymdLocal(new Date(lead.paid_at)) : ymdLocal(new Date());
+  const meta = lead.nilai_meta ?? lead.nilai;
+  const m = modal('Ubah closing', `<form id="uf" class="form">
+      <p class="muted">${esc(lead.nama || lead.phone || 'Pelanggan')}</p>
+      <label>Nominal sekarang (Rp)<input name="nilai" data-rp inputmode="numeric" value="${Number(lead.nilai || 0).toLocaleString('id-ID')}"></label>
+      <div class="chips"><button type="button" class="chip" data-v="0">Cancel · Rp0</button></div>
+      <label>Keterangan<input name="cat" maxlength="200" value="${esc(lead.nilai_catatan || '')}" placeholder="mis. refund sebagian, cancel, diskon"></label>
+      <label>Tanggal pengerjaan / pelunasan<input type="date" name="tgl" value="${tgl}" max="${ymdLocal(new Date())}" required></label>
+      ${lead.purchase_sent_at ? `<div class="note warn"><div>Purchase yang sudah terkirim ke Meta tetap <b>${rp(meta)}</b> dan tidak bisa diubah. Perubahan ini hanya untuk omzet di aplikasi.</div></div>` : ''}
+      <button class="btn primary block">${icon('check')}Simpan</button>
+    </form>`);
+  const f = m.el.querySelector('#uf');
+  m.el.querySelector('.chips').onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) { f.nilai.value = '0'; if (!f.cat.value) f.cat.value = 'Cancel'; } };
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const nilai = Number(String(f.nilai.value).replace(/\D/g, '') || 0);
+    try {
+      await api.ubahLunas(lead.id, { tanggal: f.tgl.value !== tgl ? f.tgl.value : null, nilai: nilai !== lead.nilai ? nilai : null, catatan: f.cat.value });
+      m.close(); toast('Closing diperbarui'); onDone?.();
+    } catch (err) { toast(err.message, 'err'); }
+  };
+}
+
 export function openPaidModal(lead, leads, onDone) {
   const recent = [...new Set(leads.filter((l) => l.nilai).map((l) => l.nilai))].slice(0, 4);
   const chips = [...new Set([...recent, 100000, 135000, 200000])].slice(0, 5).sort((a, b) => a - b);
@@ -289,6 +317,8 @@ export function openPaidModal(lead, leads, onDone) {
       <p class="muted">${esc(lead.nama || lead.phone || 'Pelanggan')} · tekan setelah layanan selesai dan <b>sudah dibayar</b>. Event Purchase langsung dikirim ke Meta.</p>
       <label>Nilai order (Rp)<input name="nilai" data-rp required inputmode="numeric" placeholder="135.000"></label>
       <div class="chips">${chips.map((v) => `<button type="button" class="chip" data-v="${v}">${rp(v)}</button>`).join('')}</div>
+      <label>Tanggal pengerjaan / pelunasan<input type="date" name="tgl" value="${ymdLocal(new Date())}" max="${ymdLocal(new Date())}" required>
+        <small class="muted">Omzet masuk ke tanggal ini.</small></label>
       <button class="btn green block">${icon('check')}Lunas & kirim ke Meta</button>
     </form>`);
   const f = m.el.querySelector('#pf');
@@ -297,16 +327,18 @@ export function openPaidModal(lead, leads, onDone) {
     e.preventDefault();
     const nilai = Number(f.nilai.value.replace(/\D/g, ''));
     if (!nilai) return;
+    const tgl = f.tgl.value && f.tgl.value !== ymdLocal(new Date()) ? f.tgl.value : null;
     f.querySelector('button.green').disabled = true;
     m.close();
-    sendPaid(lead.id, nilai, onDone);
+    sendPaid(lead.id, nilai, onDone, tgl);
   };
   setTimeout(() => f.nilai.focus(), 50);
 }
 
-async function sendPaid(id, nilai, onDone) {
+async function sendPaid(id, nilai, onDone, tgl = null) {
   try {
     const r = await api.markPaid(id, nilai);
+    if (tgl) await api.ubahLunas(id, { tanggal: tgl }).catch((e) => toast('Lunas tersimpan, tapi tanggal belum bisa diubah: ' + e.message, 'warn'));
     if (r.alasan === 'bukan_iklan') toast('Lunas tersimpan · bukan dari iklan, tidak dikirim ke Meta');
     else if (r.terkirim || r.sudah_terkirim) toast('Lunas tersimpan & Purchase terkirim ke Meta');
     else toast('Lunas tersimpan, tapi gagal kirim ke Meta. Cek Log Event.', 'warn');

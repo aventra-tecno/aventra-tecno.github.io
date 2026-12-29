@@ -304,6 +304,17 @@ const real = {
     if (j.error) throw new Error(j.error);
     return j;
   },
+  // v1.63.0: lead yang DILUNASI di periode (omzet per tanggal pelunasan) + ubah tanggal/nominal setelah Lunas
+  async leadsLunas(tid, from, to) {
+    const c = await client();
+    return must(await c.from('leads').select('*').eq('tenant_id', tid).gte('paid_at', from).lt('paid_at', to).limit(5000));
+  },
+  async ubahLunas(id, { tanggal = null, nilai = null, catatan = null } = {}) {
+    const c = await client();
+    const r = await c.rpc('lunas_ubah', { p_lead: id, p_tanggal: tanggal, p_nilai: nilai, p_catatan: catatan });
+    if (r.error && /lunas_ubah|schema cache|function/i.test(r.error.message)) throw new Error('Jalankan update-1.63.sql dulu');
+    return must(r);
+  },
   async markPaid(leadId, nilai) {
     const c = await client(); const s = (await c.auth.getSession()).data.session;
     const r = await fetch(`${FUNCTIONS_URL}/convert`, {
@@ -820,6 +831,14 @@ const demo = {
     ] };
   },
   async sendLead(id) { const l = D.leads.find((x) => x.id === id); if (l?.click_id) { l.lead_sent_at = new Date().toISOString(); return { ok: true, terkirim: true }; } return { ok: true, lewati: 'tanpa klik' }; },
+  async leadsLunas(t, from, to) { return wait(D.leads.filter((l) => l.paid_at && l.paid_at >= from && l.paid_at < to)); },
+  async ubahLunas(id, { tanggal = null, nilai = null, catatan = null } = {}) {
+    const l = D.leads.find((x) => x.id === id);
+    if (tanggal && tanggal !== l.paid_at.slice(0, 10)) l.paid_at = new Date(tanggal + 'T05:00:00Z').toISOString();
+    if (nilai != null && nilai !== l.nilai) { if (l.purchase_sent_at && l.nilai_meta == null) l.nilai_meta = l.nilai; l.nilai = nilai; }
+    if (catatan != null) l.nilai_catatan = catatan.trim() || null;
+    return wait({ ...l });
+  },
   async markPaid(id, nilai) {
     const l = D.leads.find((x) => x.id === id);
     Object.assign(l, { stage: 'E', alasan: null, nilai, paid_at: new Date().toISOString(), purchase_sent_at: new Date().toISOString() });

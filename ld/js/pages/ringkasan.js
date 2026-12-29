@@ -7,10 +7,11 @@ export async function render(el, { state }) {
   const { from, to } = range(state.period);
   const tid = state.tenant.id;
   const md = metaDates(state.period, state.tenant.ad_tz);
-  const [clicks, leads, ins] = await Promise.all([api.clicks(tid, from, to), api.leads(tid, from, to),
-    api.insights(tid, md.since, md.until).catch(() => [])]);
+  const [clicks, leads, ins, lunasP] = await Promise.all([api.clicks(tid, from, to), api.leads(tid, from, to),
+    api.insights(tid, md.since, md.until).catch(() => []), api.leadsLunas(tid, from, to).catch(() => null)]);
 
-  const paid = leads.filter((l) => l.paid_at);
+  // v1.63.0: omzet & closing dihitung dari TANGGAL PELUNASAN di periode ini (bukan tanggal chat masuk)
+  const paid = lunasP || leads.filter((l) => l.paid_at);
   const omzet = paid.reduce((s, l) => s + (l.nilai || 0), 0);
   const fromLp = leads.filter((l) => l.click_id).length;
   const gagal = paid.filter((l) => !l.purchase_sent_at).length;
