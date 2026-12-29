@@ -1764,3 +1764,4 @@ html.fx-jeda .info-dot::after { animation-play-state: paused; }
 .info-dot:hover::before, .info-dot:focus-visible::before { background: #D45C5C; transform: none; }
 .info-grup section + section { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line, #E3EAE7); }
 .info-grup h4 { margin: 0 0 6px; font-size: 14px; }
+.gw-meta [data-masuk].nol b { color: var(--red, #C62828); }

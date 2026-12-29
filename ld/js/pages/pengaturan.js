@@ -481,11 +481,11 @@ async function wa(el, ctx) {
         ${s?.status === 'baru' ? `<div class="note warn"><div>${online ? 'Menyiapkan QR… tunggu beberapa detik.' : 'Gateway offline. Jalankan program WA Gateway di VPS dulu.'}</div></div>` : ''}
         ${beda ? `<div class="note bad"><div>Yang di-scan nomor <b>+${esc(s.phone)}</b>, bukan nomor ini. Putuskan lalu scan dari HP yang benar.</div></div>` : ''}
         ${s?.info && !['qr', 'baru', 'terhubung'].includes(s.status) ? `<p class="muted small">${esc(s.info)}</p>` : ''}
-        ${diamJam >= 3 ? `<div class="note warn"><div>Tersambung, tapi <b>tidak ada pesan masuk sejak ${waktu(s.pesan_at)}</b>. Kalau di HP cabang sebenarnya ada chat, tekan <b>Putuskan</b> lalu scan QR lagi dari HP ${esc(w.label)}.</div></div>` : ''}
-        ${s ? `<div class="gw-meta"><span>Chat tercatat otomatis <b>${num(s.chat_tercatat || 0)}</b></span>${s.last_seen && s.status === 'terhubung' ? `<span>aktif ${waktu(s.last_seen)}</span>` : ''}</div>` : ''}
+        ${diamJam >= 3 ? `<div class="note warn"><div>Tersambung, tapi <b>tidak ada pesan masuk sejak ${waktu(s.pesan_at)}</b>. Kalau di HP cabang sebenarnya ada chat, tekan <b>Scan ulang</b> lalu scan QR baru dari HP ${esc(w.label)}.</div></div>` : ''}
+        ${s ? `<div class="gw-meta"><span data-masuk="${esc(w.label)}">Pesan masuk 24 jam <b>…</b></span><span title="Chat dengan kode landing page / iklan CTWA">Lead iklan tercatat <b>${num(s.chat_tercatat || 0)}</b></span>${s.last_seen && s.status === 'terhubung' ? `<span>aktif ${waktu(s.last_seen)}</span>` : ''}</div>` : ''}
         <div class="btn-row">
           ${!s || ['keluar', 'error', 'terputus'].includes(s.status) ? `<button class="btn sm primary" data-a="scan">${icon('chat')}${s ? 'Scan ulang' : 'Scan QR'}</button>` : ''}
-          ${s?.status === 'terhubung' ? '<button class="btn sm danger-ghost" data-a="putus">Putuskan</button>' : ''}
+          ${s?.status === 'terhubung' ? `<button class="btn sm ${diamJam >= 3 ? 'primary' : ''}" data-a="scanbaru">${icon('chat')}Scan ulang</button><button class="btn sm danger-ghost" data-a="putus">Putuskan</button>` : ''}
           ${s && s.status !== 'terhubung' ? '<button class="btn sm" data-a="batal">Batalkan</button>' : ''}
           <button class="btn sm" data-a="ubah">${icon('edit')}Ubah</button>
         </div></div>`;
@@ -514,6 +514,11 @@ async function wa(el, ctx) {
       if (e.currentTarget.dataset.penuh) return toast(`Batas paket ini ${batas} nomor WA. Naik paket di tab Langganan untuk menambah.`, 'err');
       ubah();
     };
+    // v1.62.5: jumlah pesan pelanggan 24 jam per nomor (dasar sama dengan Cek Kesehatan)
+    api.cekKesehatan(t.id).then((d) => {
+      const per = Object.fromEntries((d?.nomor || []).map((n) => [n.label, n.masuk_24j || 0]));
+      el.querySelectorAll('[data-masuk]').forEach((x) => { const v = per[x.dataset.masuk]; x.querySelector('b').textContent = v == null ? '-' : num(v); if (v === 0) x.classList.add('nol'); });
+    }).catch(() => el.querySelectorAll('[data-masuk]').forEach((x) => x.remove()));
     $('#simpan', el).onchange = async (e) => {
       try { await api.updateTenant(t.id, { wa_simpan_hari: Number(e.target.value) }); t.wa_simpan_hari = Number(e.target.value); toast('Tersimpan'); } catch (err) { toast(err.message, 'err'); }
     };
@@ -523,6 +528,10 @@ async function wa(el, ctx) {
       try {
         if (b.dataset.a === 'ubah') return ubah(w);
         if (b.dataset.a === 'scan') { await scan(w, s); toast('Menyiapkan QR…'); }
+        if (b.dataset.a === 'scanbaru') {
+          if (!confirm(`Scan ulang ${w.label}? Sambungan lama dikeluarkan dan QR baru muncul di sini. Siapkan HP ${w.label} untuk scan.`)) return;
+          await api.cmdWaSession(s.id, 'restart'); toast('Menyiapkan QR baru…');
+        }
         if (b.dataset.a === 'putus') { if (!confirm(`Putuskan ${w.label} dari gateway? Chat berhenti tercatat otomatis.`)) return; await api.cmdWaSession(s.id, 'logout'); toast('Diputuskan'); }
         if (b.dataset.a === 'batal') { await api.delWaSession(s.id); }
         draw(true);
