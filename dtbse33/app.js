@@ -3,6 +3,7 @@
 const URL_='https://wxettidiaevslxpbwekp.supabase.co',KEY='sb_publishable_tHCHb-TCFOgIRsn4-W32IQ_705ww-No';
 const $=i=>document.getElementById(i),CABANG=['Surabaya','Malang','Denpasar','Makassar','Balikpapan','Kediri','Gresik','Bojonegoro','Tabanan','Samarinda','Gianyar'];
 let tok=null,timer;
+const ikon=h=>{const s=document.querySelector(`nav a[data-p="${h}"] svg`);$('tic').innerHTML=s?s.outerHTML:'';if(s&&innerWidth<861){const l=s.closest('a'),n=l.parentNode;n.scrollLeft=l.offsetLeft-n.clientWidth/2+l.offsetWidth/2}};
 const save=s=>{tok=s;try{s?sessionStorage.setItem('dt33',JSON.stringify(s)):sessionStorage.removeItem('dt33')}catch(e){}};
 async function api(path,opt={}){
   const r=await fetch(URL_+path,{...opt,cache:'no-store',headers:{apikey:KEY,'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok.t}:{}),...opt.headers}});
@@ -14,7 +15,7 @@ const idle=()=>{clearTimeout(timer);if(tok)timer=setTimeout(()=>keluar('Keluar o
 ['click','keydown','scroll','touchstart'].forEach(e=>addEventListener(e,idle,{passive:true}));
 $('lf').onsubmit=async e=>{e.preventDefault();$('go').disabled=true;$('er').textContent='';
   try{const r=await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:$('em').value.trim(),password:$('pw').value})}),j=await r.json();
-    if(!r.ok)throw Error(r.status===429?'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.':j.error_code==='email_not_confirmed'?'Email akun ini belum dikonfirmasi.':r.status<500?'Email atau password salah.':'Server sedang bermasalah. Coba lagi.');
+    if(!r.ok)throw Error(r.status===429?'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.':j.error_code==='user_banned'?'Akun ini dinonaktifkan. Hubungi admin.':j.error_code==='email_not_confirmed'?'Email akun ini belum dikonfirmasi.':r.status<500?'Email atau password salah.':'Server sedang bermasalah. Coba lagi.');
     $('pw').value='';save({t:j.access_token,x:Date.now()+j.expires_in*1e3});await buka()}
   catch(x){$('er').textContent=x instanceof TypeError?'Tidak bisa terhubung. Periksa internet.':x.message}
   $('go').disabled=false};
@@ -22,7 +23,7 @@ $('out').onclick=()=>keluar();
 async function buka(){
   const a=await api('/rest/v1/laporan_akses?select=peran,cabang'),ak=a.ok?(await a.json())[0]:null;
   if(!a.ok)throw Error('Gagal membaca hak akses. Coba lagi.');
-  if(!ak){save(null);throw Error('Akun ini belum diberi akses ke laporan.')}
+  if(!ak){save(null);throw Error('Akun ini tidak aktif atau belum diberi akses. Hubungi admin.')}
   $('ti').textContent='';
   if(ak.peran==='cs1'||ak.peran==='cs2'){await CRM.mulai(ak);$('lg').hidden=true;$('app').hidden=false;document.title='KlinKlin CS';idle();return}
   const r=await api('/rest/v1/laporan_data?select=cabang,isi,diperbarui');if(!r.ok)throw Error('Gagal mengambil data. Coba lagi.');
@@ -152,9 +153,9 @@ const tutup=()=>{if(cat&&$('nt').value.trim()!==cat.asli&&!confirm('Catatan belu
 $('dx').onclick=tutup;$('dg').onclick=e=>{if(e.target===$('dg'))tutup()};$('dg').oncancel=e=>{e.preventDefault();tutup()};
 // ---- menu ----
 const HL={ringkasan:'Ringkasan',data:'Semua Data',pasif:'Customer Pasif',customer:'Peringkat Customer',info:'Penjelasan',unggah:'Unggah Data',...(CRM.siap()?CRM.MENU:{})};
-function rute(){let h=location.hash.slice(1);if(!HL[h]||h==='unggah'&&$('nu').hidden)h='ringkasan';for(const k in HL)$('p-'+k).hidden=k!==h;$('ti').textContent=HL[h];document.querySelectorAll('nav a').forEach(a=>a.dataset.p===h?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+function rute(){let h=location.hash.slice(1);if(!HL[h]||h==='unggah'&&$('nu').hidden)h='ringkasan';for(const k in HL)$('p-'+k).hidden=k!==h;$('ti').textContent=HL[h];ikon(h);document.querySelectorAll('nav a').forEach(a=>a.dataset.p===h?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   const cr=CRM.siap()&&h in CRM.MENU;$('gf').hidden=cr||h==='info'||h==='unggah';cr?CRM.buka(h):CRM.lepas();$('lty').hidden=h==='data';$('lyr').hidden=h==='pasif';if(h==='data'){muat(hal);infoAktif()}if(h==='pasif')pasif();scrollTo(0,0)}
-$('sub').textContent='Order selesai sampai '+TG(AKHIR)+'. Data pribadi customer, jangan disebarkan.';
+$('sub').textContent='Order selesai sampai '+TG(AKHIR)+'. Data rahasia, jangan disebarkan.';
 document.querySelectorAll('.f select').forEach(e=>e.onchange=()=>{draw();hal=1;if(!$('p-data').hidden){buka1(1);infoAktif()}if(!$('p-pasif').hidden)pasif()});let qt;$('q').oninput=()=>{clearTimeout(qt);qt=setTimeout(()=>{lim[0]=lim[1]=30;tops()},200)};
 document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{lim[b.dataset.m]+=50;tops()});
 $('mo').onclick=e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.b;lim[0]=lim[1]=30;$('mo').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));tops()};
