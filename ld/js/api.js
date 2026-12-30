@@ -89,11 +89,20 @@ const real = {
     if (mode === 'leads') r = r.or('lead_id.not.is.null,kode.not.is.null,ad_name.not.is.null,iklan_sumber.in.(ctwa,lp),jenis.eq.iklan');
     if (['organik', 'iklan', 'lama'].includes(filter)) r = kjTgl ? r.eq('kj.jenis', filter) : r.eq('jenis', filter);
     const bersih = q.replace(/[^\p{L}\p{N} -]/gu, '').trim();
+    let cocok = null;
     if (bersih) {
       const d = bersih.replace(/\D/g, '').replace(/^0/, '');
-      r = r.or([`nama.ilike.*${bersih}*`, `kode.ilike.*${bersih}*`, ...(d.length >= 3 ? [`phone.ilike.*${d}*`] : [])].join(','));
+      // v1.64.0: cari juga di ISI PESAN (≥ 3 huruf) → chat yang punya pesan berisi kata itu
+      if (bersih.length >= 3) {
+        const rr = await c.rpc('cari_pesan', { p_tenant: tid, p_q: bersih, p_wa: wa || null });
+        if (!rr.error) cocok = new Map((rr.data || []).map((x) => [x.chat_id, x]));
+      }
+      const ids = cocok ? [...cocok.keys()].slice(0, 150) : [];
+      r = r.or([`nama.ilike.*${bersih}*`, `kode.ilike.*${bersih}*`, ...(d.length >= 3 ? [`phone.ilike.*${d}*`] : []), ...(ids.length ? [`id.in.(${ids.join(',')})`] : [])].join(','));
     }
-    return must(await r.order('last_at', { ascending: false }).range(offset, offset + 19));
+    const hasil = must(await r.order('last_at', { ascending: false }).range(offset, offset + 19));
+    if (cocok) hasil.forEach((h) => { const x = cocok.get(h.id); if (x) h._cocok = { teks: x.cuplikan, at: x.at, msg: x.msg_id, kata: bersih }; });
+    return hasil;
   },
   // ----- Pantau teks & closing rate (Premium) -----
   async pantauAturan(tid) { const c = await client(); return must(await c.from('pantau_aturan').select('*').eq('tenant_id', tid).order('created_at')); },
@@ -725,7 +734,8 @@ const demo = {
       && (kjTgl ? dalam(demoKj(c.id)[0]?.mulai_at) : filter === 'closing' ? dalam(kjClose ? demoKj(c.id)[0]?.closing_at : c.lead?.paid_at) : (!dari && !sampai) || dalam(c.last_at)) && (!iklan || iklan.includes(c.iklan_id))
       && (mode !== 'leads' || c.lead_id || c.kode || c.ad_name || ['ctwa', 'lp'].includes(c.iklan_sumber) || c.jenis === 'iklan')
       && (!['organik', 'iklan', 'lama'].includes(filter) || c.jenis === filter)
-      && (!s || (c.nama || '').toLowerCase().includes(s) || (c.kode || '').toLowerCase().includes(s) || (d.length >= 3 && (c.phone || '').includes(d))));
+      && (!s || (c.nama || '').toLowerCase().includes(s) || (c.kode || '').toLowerCase().includes(s) || (d.length >= 3 && (c.phone || '').includes(d)) || (s.length >= 3 && demoMsgs(c.id).some((m) => (m.teks || '').toLowerCase().includes(s)))));
+    if (s.length >= 3) list.forEach((c) => { const m = demoMsgs(c.id).filter((x) => (x.teks || '').toLowerCase().includes(s)).at(-1); if (m) c._cocok = { teks: m.teks, at: m.at, msg: m.id, kata: q.trim() }; });
     return wait(list.map((c) => ({ ...c, kj: demoKj(c.id) })).sort((a, b) => b.last_at.localeCompare(a.last_at)).slice(offset, offset + 20));
   },
   async teleponChat(id) { return wait(id === 'cx3' ? [{ at: new Date(Date.now() - 3 * 3600e3).toISOString(), status: 'terminate', diangkat: false, video: false }, { at: new Date(Date.now() - 26 * 3600e3).toISOString(), status: 'terminate', diangkat: true, video: false }] : []); },

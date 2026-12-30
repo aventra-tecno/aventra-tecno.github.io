@@ -1765,3 +1765,8 @@ html.fx-jeda .info-dot::after { animation-play-state: paused; }
 .info-grup section + section { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line, #E3EAE7); }
 .info-grup h4 { margin: 0 0 6px; font-size: 14px; }
 .gw-meta [data-masuk].nol b { color: var(--red, #C62828); }
+
+/* v1.64.0 — hasil cari isi chat di daftar Inbox */
+.ib-last.ib-cocok { color: var(--text, #1B2A26); display: flex; gap: 4px; align-items: flex-start; }
+.ib-last.ib-cocok .ic { width: 13px; height: 13px; flex: none; margin-top: 2px; opacity: .6; }
+.ib-last.ib-cocok mark { background: #FFE58A; color: inherit; border-radius: 3px; padding: 0 2px; }

@@ -116,6 +116,13 @@ function tanda(c, besar = false) {
   return t.join('');
 }
 
+// potongan teks di sekitar kata yang dicari, kata disorot
+function tandaiCari(teks, kata) {
+  const t = String(teks || ''), i = t.toLowerCase().indexOf(String(kata).toLowerCase());
+  const awal = Math.max(0, i - 30), pot = (awal ? '…' : '') + t.slice(awal, awal + 120).replace(/\s+/g, ' ');
+  return esc(pot).replace(new RegExp(String(kata).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), (x) => `<mark>${x}</mark>`);
+}
+
 function isiPesan(m, kode) {
   if (m.tipe !== 'teks') {
     const [ic, label] = JENIS[m.tipe] || JENIS.lainnya;
@@ -140,7 +147,7 @@ export async function render(el, ctx) {
   <div class="inbox ${bukaId ? 'lihat-chat' : ''}" id="ib">
     <aside class="ib-list">
       <div class="ib-tools">
-        <div class="search">${icon('search')}<input id="ibCari" placeholder="Cari nama, nomor, atau kode" value="${esc(fCari)}"></div>
+        <div class="search">${icon('search')}<input id="ibCari" placeholder="Cari nama, nomor, kode, atau isi chat" value="${esc(fCari)}"></div>
         <div class="seg ib-mode" id="ibMode"><button data-m="leads" class="${mode === 'leads' ? 'on' : ''}">${icon('users')}Mode Leads</button><button data-m="pantau" class="${mode === 'pantau' ? 'on' : ''}">${icon('eye')}Mode Pantau</button></div>
         <div class="ib-tgl ${state.wa.length > 1 ? 'dua' : ''}">${state.wa.length > 1 ? `<select id="ibWa" aria-label="Nomor CS"><option value="">Semua nomor</option>${state.wa.map((w) => `<option value="${w.id}" ${fWa === w.id ? 'selected' : ''}>${esc(w.label)}</option>`).join('')}</select>` : ''}<select id="ibTgl" aria-label="Tanggal">${TGL.map(([k, v]) => `<option value="${k}" ${fTgl === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
           <span id="ibTglPilih" ${fTgl === 'pilih' ? '' : 'hidden'}><input type="date" id="ibDari" value="${fDari}"><span>–</span><input type="date" id="ibSampai" value="${fSampai}"></span>
@@ -169,7 +176,7 @@ export async function render(el, ctx) {
         <span class="ib-av ${c.lead?.paid_at ? 'close' : c.kode || c.ad_name ? 'tag' : ''}">${esc(inisial(c.nama || c.phone))}</span>
         <span class="ib-mid">
           <span class="ib-top"><b>${esc(c.lead?.nama || c.nama || hp(c.phone) || 'Tanpa nama')}</b><small>${waktuPendek(c.last_at)}</small></span>
-          <span class="ib-last">${c.last_from_me ? '<i class="ib-me">Anda:</i> ' : ''}${c.last_tipe && c.last_tipe !== 'teks' ? `${icon((JENIS[c.last_tipe] || JENIS.lainnya)[0])}${(JENIS[c.last_tipe] || JENIS.lainnya)[1]}` : esc(c.last_text || '')}</span>
+          ${c._cocok ? `<span class="ib-last ib-cocok">${icon('search')}${tandaiCari(c._cocok.teks, c._cocok.kata)}</span>` : ''}<span class="ib-last">${c.last_from_me ? '<i class="ib-me">Anda:</i> ' : ''}${c.last_tipe && c.last_tipe !== 'teks' ? `${icon((JENIS[c.last_tipe] || JENIS.lainnya)[0])}${(JENIS[c.last_tipe] || JENIS.lainnya)[1]}` : esc(c.last_text || '')}</span>
           <span class="ib-tags">${c.kj?.[0]?.closing_at && !(mode === 'leads' && c.lead?.paid_at) ? `<span class="tg tg-close">${icon('check')}Closing ${waktuPendek(c.kj[0].closing_at)}${c.kj[0].orderan > 1 ? ` · ${c.kj[0].orderan} order` : ''}</span>` : ''}${menunggu(c)}${state.wa.length > 1 && !fWa && waLbl[c.wa_number_id] ? `<span class="tg cab">${esc(waLbl[c.wa_number_id])}</span>` : ''}${labelAbaikan(c)}${mode === 'pantau' ? labelJenis(c) + (c.lead?.paid_at && !c.kj?.[0]?.closing_at ? tanda(c) : '') : tanda(c) + labelIklan(c)}</span>
         </span>
       </button>`).join('')
@@ -262,7 +269,7 @@ export async function render(el, ctx) {
           const hari = new Date(m.at).toDateString() !== (pesan[i - 1] ? new Date(pesan[i - 1].at).toDateString() : '');
           return `${hari ? `<div class="ib-day">${new Date(m.at).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' })}</div>` : ''}
           <div class="ib-msg ${m.from_me ? 'me' : 'them'} ${sorot && sorot.id === m.id ? 'ib-sorot' : ''}" data-mid="${m.id}">
-            ${sorot && sorot.id === m.id ? `<div class="ib-note sorot">${icon('alert')}Temuan Pantau${sorot.aturan ? ': ' + esc(sorot.aturan) : ''}</div>` : ''}
+            ${sorot && sorot.id === m.id ? `<div class="ib-note sorot">${sorot.aturan?.startsWith('Hasil cari') ? `${icon('search')}${esc(sorot.aturan)}` : `${icon('alert')}Temuan Pantau${sorot.aturan ? ': ' + esc(sorot.aturan) : ''}`}</div>` : ''}
             ${m.ctwa ? `<div class="ib-note ctwa">Dari iklan CTWA${chat.ad_name ? ': ' + esc(chat.ad_name) : ''}</div>` : ''}
             ${alasan?.kj?.some((k) => k.mulai_msg === m.id) ? `<div class="ib-note pemicu-iklan">${icon('tag')}Pemicu: ${NAMA_JENIS[alasan.kj.find((k) => k.mulai_msg === m.id).jenis] || 'chat baru'}</div>` : ''}
             ${alasan?.kj?.some((k) => k.closing_msg === m.id) ? `<div class="ib-note pemicu-close">${icon('check')}Pemicu closing (format order)</div>` : ''}
@@ -432,7 +439,13 @@ export async function render(el, ctx) {
     } catch (e) { chatEl.innerHTML = `<div class="note bad" style="margin:16px"><div>${esc(e.message)}</div></div>`; }
   };
 
-  rowsEl.onclick = (e) => { const b = e.target.closest('.ib-row'); if (b) buka(b.dataset.id); };
+  rowsEl.onclick = (e) => {
+    const b = e.target.closest('.ib-row'); if (!b) return;
+    const k = chats.find((x) => x.id === b.dataset.id)?._cocok;
+    // v1.64.0: buka chat hasil cari langsung di pesan yang cocok
+    if (k) sorot = { chat: b.dataset.id, msg: k.msg, at: k.at, cocok: k.kata, aturan: `Hasil cari "${k.kata}"`, gulir: true };
+    buka(b.dataset.id);
+  };
   let tunda = 0;
   $('#ibCari', el).oninput = (e) => { fCari = e.target.value; clearTimeout(tunda); tunda = setTimeout(() => muat(), 300); };
   $('#ibTgl', el).onchange = (e) => { fTgl = e.target.value; $('#ibTglPilih', el).hidden = fTgl !== 'pilih'; $('#ibBasis', el).hidden = !fTgl; if (fTgl !== 'pilih' || fDari || fSampai) muat(); };
