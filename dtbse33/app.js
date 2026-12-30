@@ -84,6 +84,7 @@ async function salin(s){try{await navigator.clipboard.writeText(s)}catch(e){cons
 const SV='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg>',cp=(s,c='')=>`<button type="button" class="cp ${c}" data-s="${E(s)}" title="Klik untuk menyalin">${E(s)}${SV}</button>`,
 SB={Ads:'Ads',Organik:'Organik',Lama:'Lama',Baru:'Baru'},sb=s=>SB[s]?`<span class="sb ${s}">${SB[s]}</span>`:'-';
 // ---- semua data, 20 per halaman ----
+const pager=(h,maks)=>{const p=[...new Set([1,h-1,h,h+1,maks])].filter(x=>x>0&&x<=maks);let o=`<button data-h="${h-1}" ${h<2?'disabled':''}>Sebelumnya</button>`,z=0;for(const x of p){if(x-z>1)o+='<span class="j">...</span>';o+=`<button class="${x===h?'':'j'}" data-h="${x}" ${x===h?'aria-current="page"':''}>${N(x)}</button>`;z=x}return o+`<button data-h="${h+1}" ${h>=maks?'disabled':''}>Berikutnya</button>`};
 let hal=1,maks=1,rq=0,DR=[];
 async function muat(h=1){const me=++rq;hal=h;$('dw').classList.add('ld');
   try{const c=$('cab').value,y=$('yr').value,s=$('ds').value,r=await api('/rest/v1/rpc/laporan_cari',{method:'POST',body:JSON.stringify({p_versi:D.versi,p_cabang:c===''?null:D.cab[c],p_tahun:y===''?null:2020+ +y,p_sumber:s==='*'?null:s,p_cari:$('dq').value.trim()||null,p_catatan:$('dn2').value==='1',p_urut:$('du').value,p_hal:h})});
@@ -91,22 +92,49 @@ async function muat(h=1){const me=++rq;hal=h;$('dw').classList.add('ld');
     maks=Math.max(1,Math.ceil(j.total/20));if(h>maks)return muat(maks);DR=j.baris;const a=(h-1)*20;
     $('db').innerHTML=DR.map((x,i)=>`<tr><td>${N(a+i+1)}</td><td data-l="Tanggal">${TG(x.tanggal)}</td><td data-l="Customer"><div><button class="lk" data-k="a${x.aid}">${E(x.nama)}</button><small>${E(x.cabang)}</small></div></td><td data-l="Layanan"><span class="cl" title="${E(x.pesanan)}">${E(x.pesanan||'Tidak tercatat')}</span></td><td class="n" data-l="Nominal">${x.nominal?'Rp'+N(x.nominal):'-'}</td><td data-l="Nomor WA">${x.wa?cp(x.wa):'-'}</td><td data-l="Alamat"${x.alamat?'':' class="x"'}><span class="cl" title="${E(x.alamat)}">${E(x.alamat||'-')}</span></td><td data-l="Email"${x.email?'':' class="x"'}>${x.email?cp(x.email,'em'):'-'}</td><td data-l="Asal">${sb(x.sumber)}</td><td data-l="Catatan">${x.kunci?`<button class="nt ${x.catatan?'':'e'}" data-n="a${x.aid}"><span class="cl">${x.catatan?E(x.catatan):'+ Tambah'}</span></button>`:'-'}</td></tr>`).join('')||'<tr><td></td><td colspan="9">Tidak ada data yang cocok.</td></tr>';
     $('dc').textContent=j.total?`${N(a+1)}-${N(a+DR.length)} dari ${N(j.total)} order, total ${J(+j.nominal)}`:'0 order';
-    const p=[...new Set([1,h-1,h,h+1,maks])].filter(x=>x>0&&x<=maks);let o=`<button data-h="${h-1}" ${h<2?'disabled':''}>Sebelumnya</button>`,z=0;for(const x of p){if(x-z>1)o+='<span class="j">...</span>';o+=`<button class="${x===h?'':'j'}" data-h="${x}" ${x===h?'aria-current="page"':''}>${N(x)}</button>`;z=x}
-    $('dp').innerHTML=o+`<button data-h="${h+1}" ${h>=maks?'disabled':''}>Berikutnya</button>`;$('dh').max=maks;$('dh').placeholder='1-'+maks}
+    $('dp').innerHTML=pager(h,maks);$('dh').max=maks;$('dh').placeholder='1-'+maks}
   catch(e){if(me===rq){$('db').innerHTML=`<tr><td></td><td colspan="9">${E(e instanceof TypeError?'Koneksi terputus. Coba lagi.':e.message)}</td></tr>`;$('dc').textContent='';$('dp').innerHTML=`<button data-h="${h}">Coba lagi</button>`}}
   if(me===rq)$('dw').classList.remove('ld')}
 const buka1=h=>{$('dw').scrollTop=0;if(innerWidth<861)$('p-data').scrollIntoView();muat(h)};
 $('dp').onclick=e=>{const b=e.target.closest('[data-h]');if(b)buka1(+b.dataset.h)};
 $('dg2').onsubmit=e=>{e.preventDefault();const h=Math.min(maks,Math.max(1,Math.round(+$('dh').value)||1));$('dh').value='';buka1(h)};
 let dt;$('dq').oninput=()=>{clearTimeout(dt);dt=setTimeout(()=>buka1(1),450)};['ds','dn2','du'].forEach(i=>$(i).onchange=()=>buka1(1));
+// ---- customer aktif / pasif ----
+// satu orang = satu nomor WA (tanpa WA: nama + alamat). tg = order terakhir
+const OT=new Map();for(const[id,,o,t]of D.R){const v=OT.get(id)||[0,0];v[0]+=o;v[1]+=t;OT.set(id,v)}
+const AKHIR=[...D.C.values()].reduce((m,x)=>x.tg>m?x.tg:m,''),TW=new Map();for(const x of D.C.values())if(!x.wa&&x.tg>(TW.get(x.n)||''))TW.set(x.n,x.tg);
+const PO=new Map();let PL=[],ph=1,pmx=1,pq=0;
+function orang(cb,ty){const m=new Map();for(const x of D.C.values()){if(cb!==''&&x.b!=cb||ty!==''&&x.ty!=ty)continue;const k=x.wa||'a'+x.a;let v=m.get(k);if(!v)m.set(k,v={c:x,ids:[],o:0,t:0,tg:'',nid:new Set,cb:new Set});const[o,t]=OT.get(x.a)||[0,0];v.ids.push(x.a);v.o+=o;v.t+=t;v.nid.add(x.n);v.cb.add(x.b);if(x.tg>v.tg){v.tg=x.tg;v.c=x}}return[...m.values()]}
+function batas(){if($('pm').value==='s')return $('py').value+$('pb').value+'01';const n=+$('pn').value,y=+AKHIR.slice(0,4),m=+AKHIR.slice(4,6)-1-n,t=new Date(Date.UTC(y,m,1)),mx=new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,0)).getUTCDate();t.setUTCDate(Math.min(mx,+AKHIR.slice(6)));return t.toISOString().slice(0,10).replace(/-/g,'')}
+const lama=s=>{const a=Date.UTC(+s.slice(0,4),s.slice(4,6)-1,+s.slice(6)),b=Date.UTC(+AKHIR.slice(0,4),AKHIR.slice(4,6)-1,+AKHIR.slice(6)),d=Math.round((b-a)/864e5),n=Math.floor(d/30.44);return d<31?d+' hari lalu':n<12?n+' bulan lalu':Math.floor(n/12)+' th'+(n%12?' '+n%12+' bln':'')+' lalu'},cekdulu=(v,B)=>v.tg<B&&!!v.c.wa&&[...v.nid].some(n=>(TW.get(n)||'')>=B),pc=(a,b)=>b?(a/b*100).toLocaleString('id-ID',{maximumFractionDigits:1})+'%':'0%';
+function pasif(){const B=batas(),cb=$('cab').value,ty=$('ty').value,all=orang(cb,ty),ps=all.filter(v=>v.tg<B),ak=all.length-ps.length;
+  $('pl1').hidden=$('pm').value==='s';$('pl2').hidden=$('pm').value!=='s';
+  $('pd').innerHTML=`Pasif = tidak ada order sejak <b>${TG(B)}</b> sampai ${TG(AKHIR)}.`;
+  $('pk').innerHTML=[[N(all.length),'total customer'],[N(ak),`aktif (${pc(ak,all.length)})`],[N(ps.length),`pasif (${pc(ps.length,all.length)})`],[N(ps.filter(v=>v.o>1).length),'pasif yang dulu pesan lebih dari sekali']].map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
+  $('pz').innerHTML=D.cab.map((n,i)=>{const a=orang(String(i),ty),k=a.filter(v=>v.tg>=B).length;return{n,i,a:a.length,k}}).filter(x=>x.a).sort((a,b)=>b.a-a.a).map(x=>`<div class="zb ${cb===String(x.i)?'on':''}" data-c="${x.i}" tabindex="0" role="button" title="${x.n}: ${N(x.k)} aktif, ${N(x.a-x.k)} pasif"><p><b>${x.n}</b><span>${N(x.k)} aktif (${pc(x.k,x.a)}) · ${N(x.a-x.k)} pasif</span></p><div class="st">${x.k?`<i style="flex:${x.k}"></i>`:''}${x.a-x.k?`<i class="z" style="flex:${x.a-x.k}"></i>`:''}</div></div>`).join('');
+  const q=$('pq').value.trim().toLowerCase(),d=q.replace(/\D/g,'').replace(/^(62|0)/,''),mn=+$('po').value,u=$('pu').value,s=$('ps').value;
+  PL=all.filter(v=>(v.tg<B)===(s==='0')&&v.o>=mn&&(!q||v.ids.some(i=>D.C.get(i).nm.toLowerCase().includes(q))||d.length>3&&v.c.wa.includes(d)));
+  PL.sort(u==='t'?byT:u==='o'?byO:u==='b'?(a,b)=>a.tg<b.tg?1:a.tg>b.tg?-1:b.t-a.t:(a,b)=>a.tg>b.tg?1:a.tg<b.tg?-1:b.t-a.t);daftar(1)}
+async function daftar(h){const B=batas(),me=++pq;pmx=Math.max(1,Math.ceil(PL.length/20));ph=Math.min(pmx,Math.max(1,h));const a=(ph-1)*20,L20=PL.slice(a,a+20);PO.clear();L20.forEach(v=>PO.set(v.c.a,v));
+  $('pr').innerHTML=L20.map((v,i)=>`<tr><td>${N(a+i+1)}</td><td data-l="Customer"><div><button class="lk" data-k="p${v.c.a}">${E(v.c.nm)}</button>${cekdulu(v,B)?'<span class="ck" title="Ada order lebih baru dengan nama sama di cabang ini, tetapi tanpa nomor WA">Cek dulu</span>':''}<small>${[...v.cb].map(b=>D.cab[b]).join(', ')}${v.c.fv>=0?' · '+D.sv[v.c.fv]:''}</small></div></td><td data-l="Terakhir pesan"><div>${TG(v.tg)}<small>${lama(v.tg)}</small></div></td><td class="n" data-l="Order">${N(v.o)}</td><td class="n" data-l="Total nominal">Rp${N(v.t)}</td><td data-l="Nomor WA">${v.c.wa?cp(v.c.wa):'-'}</td><td data-l="Catatan" data-i="${v.c.a}">${D.v>=3?`<button class="nt e" data-n="p${v.c.a}">+ Tambah</button>`:'-'}</td></tr>`).join('')||'<tr><td></td><td colspan="6">Tidak ada customer yang cocok.</td></tr>';
+  $('pc').textContent=PL.length?`${N(a+1)}-${N(a+L20.length)} dari ${N(PL.length)} customer ${$('ps').value==='0'?'pasif':'aktif'}`:'0 customer';$('pp').innerHTML=pager(ph,pmx);$('ph').max=pmx;$('ph').placeholder='1-'+pmx;$('pw2').scrollTop=0;
+  if(D.v<3||!L20.length)return;
+  try{const r=await api('/rest/v1/rpc/laporan_catatan_aid',{method:'POST',body:JSON.stringify({p_versi:D.versi,p_aid:L20.flatMap(v=>v.ids)})});if(!r.ok||me!==pq)return;const n=new Map((await r.json()).map(x=>[x.aid,x.isi]));if(me!==pq)return;
+    for(const v of L20){const s=[...new Set([v.c.a,...v.ids].map(i=>n.get(i)).filter(Boolean))].join(' / ');if(s){const b=$('pr').querySelector(`[data-i="${v.c.a}"] .nt`);b.className='nt';b.innerHTML=`<span class="cl">${E(s)}</span>`}}}catch(e){}}
+$('pb').innerHTML='Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember'.split(' ').map((b,i)=>`<option value="${String(i+1).padStart(2,'0')}">${b}</option>`).join('');
+{let o='';for(let y=+AKHIR.slice(0,4);y>=2020;y--)o+=`<option>${y}</option>`;$('py').innerHTML=o}
+['pm','pn','pb','py','ps','po','pu'].forEach(i=>$(i).onchange=()=>pasif());let pqt;$('pq').oninput=()=>{clearTimeout(pqt);pqt=setTimeout(pasif,250)};
+const ke=h=>{daftar(h);if(innerWidth<861)$('pw2').scrollIntoView()};
+$('pp').onclick=e=>{const b=e.target.closest('[data-h]');if(b)ke(+b.dataset.h)};$('pg2').onsubmit=e=>{e.preventDefault();const h=Math.round(+$('ph').value)||1;$('ph').value='';ke(h)};
+function infoAktif(){const B=batas(),a=orang($('cab').value,''),k=a.filter(v=>v.tg>=B).length;$('da').innerHTML=`<b>${N(k)} customer aktif</b> (${pc(k,a.length)}) dan ${N(a.length-k)} pasif dari ${N(a.length)} customer${$('cab').value===''?'':' di '+D.cab[$('cab').value]}, dihitung dari order sejak ${TG(B)}. <a href="#pasif">Lihat customer pasif</a>`}
 // ---- pop up detail + catatan ----
 let req=0,cat=null;
-async function detail(key,fokus){const m=key[0],id=+key.slice(1),y=$('yr').value,me=++req;let v=L[m].find(x=>x.k===id);if(!v&&m=='a'&&D.C.has(id))v={c:D.C.get(id),al:1};if(!v)return;
+async function detail(key,fokus){const m=key[0],id=+key.slice(1),y=m=='p'?'':$('yr').value,me=++req;let v=m=='p'?PO.get(id):L[m].find(x=>x.k===id);if(!v&&m=='a'&&D.C.has(id))v={c:D.C.get(id),al:1};if(!v)return;
   cat=null;$('dn').textContent=v.c.nm;$('di').innerHTML='';$('nf').hidden=$('nx').hidden=true;$('nm').textContent='';$('dl').textContent='Memuat pesanan...';if(!$('dg').open)$('dg').showModal();$('dg').scrollTop=0;
-  try{const rows=[];for(let of=0;;of+=1000){const r=await api(`/rest/v1/laporan_order?select=tanggal,cabang,nama,wa,alamat,pesanan,nominal,aid,email,sumber,kunci&versi=eq.${encodeURIComponent(D.versi)}&${m}id=eq.${id}${y!==''?`&tanggal=gte.${2020+ +y}-01-01&tanggal=lte.${2020+ +y}-12-31`:''}&order=tanggal.desc,id.desc&limit=1000&offset=${of}`);
+  try{const rows=[];for(let of=0;;of+=1000){const r=await api(`/rest/v1/laporan_order?select=tanggal,cabang,nama,wa,alamat,pesanan,nominal,aid,email,sumber,kunci&versi=eq.${encodeURIComponent(D.versi)}&${m=='p'?`aid=in.(${v.ids.join()})`:`${m}id=eq.${id}`}${y!==''?`&tanggal=gte.${2020+ +y}-01-01&tanggal=lte.${2020+ +y}-12-31`:''}&order=tanggal.desc,id.desc&limit=1000&offset=${of}`);
       if(!r.ok)throw Error('Gagal mengambil pesanan. Coba lagi.');const j=await r.json();rows.push(...j);if(j.length<1000)break}
     if(me!==req)return;
-    const ty=$('p-data').hidden?$('ty').value:'',a=m=='n'&&ty!==''?rows.filter(x=>D.C.get(x.aid)?.ty==ty):rows,un=k=>[...new Set(a.map(x=>x[k]).filter(Boolean))],al=un('alamat'),w=un('wa'),em=un('email'),ku=un('kunci'),multi=m=='n'?v.al>1:al.length>1,beda=x=>x.nama.toLowerCase()!==v.c.nm.toLowerCase(),lebih=(z,n)=>z.length>n?` dan ${N(z.length-n)} lainnya`:'';
+    const ty=$('p-data').hidden&&m!='p'?$('ty').value:'',a=m=='n'&&ty!==''?rows.filter(x=>D.C.get(x.aid)?.ty==ty):rows,un=k=>[...new Set(a.map(x=>x[k]).filter(Boolean))],al=un('alamat'),w=un('wa'),em=un('email'),ku=m=='p'?[a.find(x=>x.aid===id)?.kunci].filter(Boolean):un('kunci'),multi=m=='n'?v.al>1:al.length>1,beda=x=>x.nama.toLowerCase()!==v.c.nm.toLowerCase(),lebih=(z,n)=>z.length>n?` dan ${N(z.length-n)} lainnya`:'';
     $('di').innerHTML=`<dl class="kv"><dt>Total</dt><dd><b>${N(a.length)} order, Rp${N(a.reduce((s,x)=>s+x.nominal,0))}</b>${y!==''?' (tahun '+(2020+ +y)+')':''}</dd><dt>Cabang</dt><dd>${D.cab[v.c.b]}</dd><dt>Nomor WA</dt><dd>${w.slice(0,3).map(s=>cp(s)).join(' &nbsp; ')+lebih(w,3)||'Tidak tercatat'}</dd><dt>Email</dt><dd>${em.slice(0,3).map(s=>cp(s,'em')).join(' &nbsp; ')+lebih(em,3)||'Tidak tercatat'}</dd><dt>Alamat</dt><dd>${m=='n'&&v.al>1?N(v.al)+' alamat berbeda, bisa jadi bukan orang yang sama':E(v.c.al||'Tidak tercatat')}</dd></dl>`;
     $('dl').innerHTML=a.map(x=>`<div class="or"><b>${TG(x.tanggal)}</b><span>${E(x.pesanan||'Layanan tidak tercatat')}<small>${E([SB[x.sumber]?'Asal: '+SB[x.sumber]:'',beda(x)?x.nama:'',multi?x.alamat||'Alamat tidak tercatat':''].filter(Boolean).join(' · '))}</small></span><b>${x.nominal?'Rp'+N(x.nominal):'Tanpa nominal'}</b></div>`).join('')||'Tidak ada pesanan di filter ini.';
     if(ku.length===1){const r=await api('/rest/v1/laporan_catatan?select=isi,diperbarui,oleh&kunci=eq.'+encodeURIComponent(ku[0]));if(me!==req)return;if(!r.ok)throw Error('Catatan gagal dimuat. Tutup lalu coba lagi.');const n=(await r.json())[0];
@@ -115,22 +143,22 @@ async function detail(key,fokus){const m=key[0],id=+key.slice(1),y=$('yr').value
   catch(e){if(me===req){const s=e instanceof TypeError?'Koneksi terputus. Tutup lalu coba lagi.':e.message;if($('di').innerHTML){$('nx').hidden=false;$('nx').textContent=s}else $('dl').textContent=s}}}
 $('nf').onsubmit=async e=>{e.preventDefault();if(!cat)return;const c=cat,isi=$('nt').value.trim(),{asli,...k}=c;$('ns').disabled=true;$('nm').textContent='Menyimpan...';
   try{const r=isi?await api('/rest/v1/laporan_catatan?on_conflict=kunci',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({...k,isi})}):await api('/rest/v1/laporan_catatan?kunci=eq.'+encodeURIComponent(c.kunci),{method:'DELETE',headers:{Prefer:'return=minimal'}});
-    if(!r.ok)throw Error('Gagal menyimpan (kode '+r.status+'). Coba lagi.');c.asli=isi;if(cat===c)$('nm').textContent=isi?'Tersimpan':'Catatan dihapus';if(!$('p-data').hidden)muat(hal)}
+    if(!r.ok)throw Error('Gagal menyimpan (kode '+r.status+'). Coba lagi.');c.asli=isi;if(cat===c)$('nm').textContent=isi?'Tersimpan':'Catatan dihapus';if(!$('p-data').hidden)muat(hal);if(!$('p-pasif').hidden)daftar(ph)}
   catch(x){if(cat===c)$('nm').textContent=x instanceof TypeError?'Koneksi terputus, belum tersimpan.':x.message}$('ns').disabled=false};
 const tutup=()=>{if(cat&&$('nt').value.trim()!==cat.asli&&!confirm('Catatan belum disimpan. Tutup saja?'))return;cat=null;req++;$('dg').close()};
 $('dx').onclick=tutup;$('dg').onclick=e=>{if(e.target===$('dg'))tutup()};$('dg').oncancel=e=>{e.preventDefault();tutup()};
 // ---- menu ----
-const HL={ringkasan:'Ringkasan',data:'Semua Data',customer:'Peringkat Customer',info:'Penjelasan',unggah:'Unggah Data'};
+const HL={ringkasan:'Ringkasan',data:'Semua Data',pasif:'Customer Pasif',customer:'Peringkat Customer',info:'Penjelasan',unggah:'Unggah Data'};
 function rute(){let h=location.hash.slice(1);if(!HL[h]||h==='unggah'&&$('nu').hidden)h='ringkasan';for(const k in HL)$('p-'+k).hidden=k!==h;$('ti').textContent=HL[h];document.querySelectorAll('nav a').forEach(a=>a.dataset.p===h?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
-  $('gf').hidden=h==='info'||h==='unggah';$('lty').hidden=h==='data';if(h==='data')muat(hal);scrollTo(0,0)}
-$('sub').textContent='Order selesai sampai 29 Desember 2026. Data pribadi customer, jangan disebarkan.';
-document.querySelectorAll('.f select').forEach(e=>e.onchange=()=>{draw();hal=1;if(!$('p-data').hidden)buka1(1)});let qt;$('q').oninput=()=>{clearTimeout(qt);qt=setTimeout(()=>{lim[0]=lim[1]=30;tops()},200)};
+  $('gf').hidden=h==='info'||h==='unggah';$('lty').hidden=h==='data';$('lyr').hidden=h==='pasif';if(h==='data'){muat(hal);infoAktif()}if(h==='pasif')pasif();scrollTo(0,0)}
+$('sub').textContent='Order selesai sampai '+TG(AKHIR)+'. Data pribadi customer, jangan disebarkan.';
+document.querySelectorAll('.f select').forEach(e=>e.onchange=()=>{draw();hal=1;if(!$('p-data').hidden){buka1(1);infoAktif()}if(!$('p-pasif').hidden)pasif()});let qt;$('q').oninput=()=>{clearTimeout(qt);qt=setTimeout(()=>{lim[0]=lim[1]=30;tops()},200)};
 document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{lim[b.dataset.m]+=50;tops()});
 $('mo').onclick=e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.b;lim[0]=lim[1]=30;$('mo').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));tops()};
 $('app').addEventListener('click',e=>{const s=e.target.closest('[data-s]');if(s)return salin(s.dataset.s);const n=e.target.closest('[data-n]');if(n)return detail(n.dataset.n,1);const k=e.target.closest('[data-k]');if(k)return detail(k.dataset.k);const x=e.target.closest('[data-c]');if(x)pilih(x)});
 $('di').onclick=e=>{const s=e.target.closest('[data-s]');if(s)salin(s.dataset.s)};
 $('app').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[data-c]'))pilih(e.target)});
-const pilih=x=>{$('cab').value=$('cab').value===x.dataset.c?'':x.dataset.c;hal=1;draw()};
+const pilih=x=>{$('cab').value=$('cab').value===x.dataset.c?'':x.dataset.c;hal=1;draw();if(!$('p-pasif').hidden)pasif()};
 addEventListener('hashchange',rute);draw();rute();
 }
 (async()=>{try{$('er').textContent=sessionStorage.getItem('dt33m')||'';sessionStorage.removeItem('dt33m');const s=JSON.parse(sessionStorage.getItem('dt33'));if(s&&s.x>Date.now()+6e4){tok=s;await buka()}else save(null)}catch(e){save(null);$('er').textContent=e.message}})();
