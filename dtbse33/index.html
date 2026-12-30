@@ -1,0 +1,44 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src 'self'; connect-src https://wxettidiaevslxpbwekp.supabase.co; form-action 'self'; base-uri 'none'">
+<title>Masuk</title><style>
+:root{color-scheme:light;--bg:#f4f6f9;--sf:#fff;--ink:#17202e;--mut:#5d6878;--line:#dfe4ec;--bar:#257de0;--trk:#edf1f7;--head:#14264a;--sel:#e6f0fc}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111418;--sf:#191d23;--ink:#eceff3;--mut:#9ba5b3;--line:#2c333d;--bar:#338ced;--trk:#242a33;--head:#0d1a35;--sel:#1d2f47}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",Roboto,sans-serif}
+header{background:var(--head);color:#fff;padding:22px 16px}header h1{margin:0;font-size:22px}header p{margin:4px 0 0;color:#c9d4e8;font-size:14px}
+.w{max-width:1180px;margin:0 auto}main{padding:0 16px 48px}
+.f{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0;display:flex;gap:10px;flex-wrap:wrap}
+.f label{font-size:12px;color:var(--mut);display:grid;gap:2px;flex:1 1 150px;max-width:240px}
+select,input,button{font:inherit;color:var(--ink);background:var(--sf);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0;width:100%}
+button{width:auto;cursor:pointer}:focus-visible{outline:2px solid var(--bar);outline-offset:1px}
+.k{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}.k div,section{background:var(--sf);border:1px solid var(--line);border-radius:12px}
+.k div{padding:14px 16px}.k b{display:block;font-size:24px;line-height:1.25}.k span{font-size:13px;color:var(--mut)}
+section{padding:18px;margin-bottom:16px;min-width:0}h2{font-size:17px;margin:0 0 2px}.s{color:var(--mut);font-size:13px;margin:0 0 12px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:16px}.b{display:grid;grid-template-columns:minmax(90px,150px) 1fr 108px;gap:10px;align-items:center;padding:4px 0;font-size:14px}
+.b i{display:block;height:14px;background:var(--bar);border-radius:0 4px 4px 0;min-width:2px}.b span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.b.c{cursor:pointer;border-radius:6px}.b.c:hover,.b.on,tr.c:hover,tr.on{background:var(--sel)}
+.t{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th{text-align:left;color:var(--mut);font-weight:600;font-size:12.5px;border-bottom:1px solid var(--line);padding:6px 8px;white-space:nowrap}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}tr.c{cursor:pointer}
+small{color:var(--mut);display:block;font-size:12.5px}.tag{display:inline-block;border:1px solid var(--line);border-radius:5px;padding:0 5px;font-size:11.5px;color:var(--mut);margin-left:4px;white-space:nowrap}
+.m{margin-top:10px}details li{margin:5px 0}summary{cursor:pointer;font-weight:600}
+@media(max-width:820px){.g{grid-template-columns:1fr}.k{grid-template-columns:1fr 1fr}.k b{font-size:20px}.b{grid-template-columns:104px 1fr 92px}.f label{flex:1 1 45%;max-width:none}section{padding:14px}#t0 td,#t0 th,#t1 td,#t1 th{padding:7px 4px;font-size:13px}}
+@media print{.f,.m{display:none}}
+[hidden]{display:none!important}#lg{min-height:100vh;display:grid;place-items:center;padding:16px}#lg form{background:var(--sf);border:1px solid var(--line);border-radius:14px;padding:24px;width:100%;max-width:360px;display:grid;gap:12px}#lg h1{font-size:20px;margin:0}#lg label{display:grid;gap:4px;font-size:13px;color:var(--mut)}#lg input{padding:11px 12px;font-size:16px}.pr{background:#1b64be;color:#fff;border-color:#1b64be;font-weight:600}.pr:disabled{opacity:.6}.er{color:#dc3c3d;font-size:14px;margin:0;min-height:1.4em}
+.hd{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}.hd button{background:transparent;color:#fff;border-color:#6f82a8}.up{margin-top:16px}.up input{margin:8px 0}
+</style></head><body><div id="lg"><form id="lf"><h1>Masuk</h1><label>Email<input id="em" type="email" autocomplete="username" required></label><label>Password<input id="pw" type="password" autocomplete="current-password" required></label><button class="pr" id="go">Masuk</button><p class="er" id="er" role="alert"></p></form></div><div id="app" hidden><header><div class="w hd"><div><h1>Laporan Customer</h1><p id="sub"></p></div><button id="out">Keluar</button></div></header>
+<main class="w"><section class="up" id="up" hidden><h2>Unggah data</h2><p class="s" id="us">Pilih file Data-Laporan-KlinKlin.json. Data lama akan diganti.</p><input id="uf" type="file" accept=".json,application/json"><button class="pr" id="ub">Unggah</button><p class="er" id="ue" role="status"></p></section><div id="rp" hidden><div class="f"><label>Cabang<select id="cab"></select></label><label>Tahun<select id="yr"></select></label><label>Jenis customer<select id="ty"><option value="">Semua</option><option value="0">Perorangan</option><option value="1">Perusahaan / kontrak</option></select></label></div>
+<div class="k" id="k"></div>
+<section><h2>Ringkasan per cabang</h2><p class="s">Klik cabang untuk melihat detailnya. Panjang data tiap cabang berbeda, jadi pilih tahun yang sama untuk membandingkan.</p><div class="t"><table id="sum"></table></div></section>
+<div class="g"><section><h2>Jumlah customer per cabang</h2><p class="s">Customer berbeda, dihitung dari nomor WA</p><div id="bc"></div></section>
+<section><h2>Layanan yang sering dipesan</h2><p class="s" id="ss"></p><div id="bs"></div></section></div>
+<div class="g"><section><h2>Customer paling sering pesan</h2><p class="s">Diurutkan dari jumlah order</p><div class="t"><table id="t0"></table></div><button class="m" data-m="0">Tampilkan lebih banyak</button></section>
+<section><h2>Customer dengan nominal terbesar</h2><p class="s">Diurutkan dari total nominal</p><div class="t"><table id="t1"></table></div><button class="m" data-m="1">Tampilkan lebih banyak</button></section></div>
+<section><h2>Cari customer</h2><p class="s">Mengikuti filter di atas. Ketik minimal 3 huruf nama atau angka nomor WA.</p><input id="q" type="search" placeholder="Nama atau nomor WA" aria-label="Cari customer"><div class="t m"><table id="tq"></table></div></section>
+<section><details open><summary>Cara angka ini dihitung</summary><ul>
+<li><b>1 order</b> = satu customer pada satu tanggal di satu cabang. Beberapa layanan di hari yang sama dihitung satu order, dan tiap kedatangan paket kontrak dihitung satu order.</li>
+<li><b>Order dobel</b> antar file (ERP, backup, file bulanan, jadwal cabang) dihitung sekali.</li>
+<li><b>Tidak dihitung:</b> order cancel, pending, survei lokasi, re-cleaning, dan jadwal mulai 30 Desember 2026.</li>
+<li><b>Customer</b> dikenali dari nomor WA. Jika kosong, dicocokkan lewat nama dan alamat. Order yang hanya punya nama digabung per nama di cabangnya, jadi bisa sedikit meleset.</li>
+<li><b>"+ nama lain"</b> berarti satu nomor WA dipakai beberapa nama, misalnya pengelola banyak vila atau kantor.</li>
+<li><b>Perusahaan / kontrak</b> ditebak dari nama (PT, CV, klinik, vila, dan sejenisnya) atau dari paket kontrak.</li>
+<li><b>Nominal</b> mengikuti yang tercatat di order, termasuk PPN jika ada. Kedatangan kontrak yang nominalnya kosong dihitung Rp0.</li>
+<li><b>Data yang kurang:</b> September 2026 untuk Surabaya, Denpasar, dan Samarinda, serta November 2026 untuk Samarinda. Oktober 2026 di Surabaya dan Denpasar, dan juga November sampai Desember 2026 di dua cabang itu, hanya berisi nama dan nominal tanpa layanan.</li></ul></details></section></div></main></div><script src="app.js?v=1"></script></body></html>
