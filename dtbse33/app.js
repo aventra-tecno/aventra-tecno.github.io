@@ -20,6 +20,12 @@ $('lf').onsubmit=async e=>{e.preventDefault();$('go').disabled=true;$('er').text
   catch(x){$('er').textContent=x instanceof TypeError?'Tidak bisa terhubung. Periksa internet.':x.message}
   $('go').disabled=false};
 $('out').onclick=()=>keluar();
+// menu kiri bisa diciutkan jadi ikon saja; nama menu muncul saat kursor di atasnya
+{const A=$('app'),T=$('tip0');let p=null;try{p=localStorage.getItem('dt33_ciut')}catch(e){}
+const pas=v=>{A.classList.toggle('kecil',v);$('ciut').setAttribute('aria-expanded',!v);T.hidden=true};pas(p?p==='1':innerWidth<1180);
+$('ciut').onclick=()=>{const v=!A.classList.contains('kecil');pas(v);try{localStorage.setItem('dt33_ciut',v?'1':'0')}catch(e){}};
+const tip=e=>{const a=e.target.closest('nav a,#out,#cb0,#us0');if(!a||!A.classList.contains('kecil')||innerWidth<861)return T.hidden=true;const r=a.getBoundingClientRect();T.textContent=a.id==='cb0'?'Cabang: '+$('cbn').textContent:a.id==='us0'?$('un').textContent:a.querySelector('span').textContent;T.style.left=r.right+12+'px';T.style.top=r.top+r.height/2+'px';T.hidden=false};
+const s=document.querySelector('aside');s.addEventListener('mouseover',tip);s.addEventListener('focusin',tip);s.addEventListener('mouseleave',()=>T.hidden=true);s.addEventListener('focusout',()=>T.hidden=true)}
 async function buka(){
   const a=await api('/rest/v1/laporan_akses?select=peran,cabang'),ak=a.ok?(await a.json())[0]:null;
   if(!a.ok)throw Error('Gagal membaca hak akses. Coba lagi.');
