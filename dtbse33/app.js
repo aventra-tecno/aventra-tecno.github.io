@@ -23,9 +23,11 @@ async function buka(){
   const a=await api('/rest/v1/laporan_akses?select=peran,cabang'),ak=a.ok?(await a.json())[0]:null;
   if(!a.ok)throw Error('Gagal membaca hak akses. Coba lagi.');
   if(!ak){save(null);throw Error('Akun ini belum diberi akses ke laporan.')}
+  $('ti').textContent='';
+  if(ak.peran==='cs1'||ak.peran==='cs2'){await CRM.mulai(ak);$('lg').hidden=true;$('app').hidden=false;document.title='KlinKlin CS';idle();return}
   const r=await api('/rest/v1/laporan_data?select=cabang,isi,diperbarui');if(!r.ok)throw Error('Gagal mengambil data. Coba lagi.');
   const rows=await r.json();$('lg').hidden=true;$('app').hidden=false;document.title='Laporan Customer';idle();
-  $('nu').hidden=ak.peran!=='pemilik';$('ti').textContent='Data Customer';
+  $('nu').hidden=ak.peran!=='pemilik';if(ak.peran==='pemilik')try{await CRM.mulai(ak)}catch(e){$('ban').hidden=false;$('ban').textContent='Menu CS 2 gagal dimuat. Muat ulang halaman.'}$('ti').textContent='Data Customer';
   if(rows.length&&rows.every(x=>x.isi.v>=2)){if(rows[0].isi.v<3){$('ban').hidden=false;$('ban').innerHTML='Email, asal order, dan catatan aktif setelah file data terbaru diunggah.'+(ak.peran==='pemilik'?' <a href="#unggah">Unggah sekarang</a>':'')}tampil(gabung(rows))}
   else{$('sub').textContent='Belum ada data.';if(ak.peran==='pemilik'){$('ti').textContent='Unggah Data';$('p-unggah').hidden=false}}}
 function gabung(rows){rows.sort((a,b)=>CABANG.indexOf(a.cabang)-CABANG.indexOf(b.cabang));
@@ -45,6 +47,7 @@ $('ub').onclick=async()=>{const f=$('uf').files[0],m=$('ue');if(!f){m.textConten
       await kirim('/rest/v1/laporan_order',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify(j.order.slice(i,i+1500).map(([cabang,nid,aid,tanggal,nama,wa,alamat,pesanan,nominal,email,sumber,kunci])=>({versi,cabang,nid,aid,tanggal,nama,wa,alamat,pesanan,nominal,email,sumber,kunci})))})}
     m.textContent='Menyelesaikan...';const now=new Date().toISOString();
     await kirim('/rest/v1/laporan_data?on_conflict=cabang',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(j.data.map(x=>({cabang:x.cabang,isi:{...x.isi,versi},diperbarui:now})))});
+    m.textContent='Memperbarui daftar CS 2...';{const r=await api('/rest/v1/rpc/crm_segarkan',{method:'POST',body:'{}'});if(!r.ok)throw Error('Data order sudah masuk, tetapi daftar CS 2 gagal diperbarui. Unggah sekali lagi.')}
     await api('/rest/v1/laporan_order?versi=neq.'+versi,{method:'DELETE',headers:{Prefer:'return=minimal'}}).catch(()=>{});location.hash='data';location.reload()}
   catch(e){m.textContent=e instanceof TypeError?'Koneksi terputus. Data lama tidak berubah, silakan coba lagi.':e.message;$('ub').disabled=false}};
 function tampil(D){
@@ -148,9 +151,9 @@ $('nf').onsubmit=async e=>{e.preventDefault();if(!cat)return;const c=cat,isi=$('
 const tutup=()=>{if(cat&&$('nt').value.trim()!==cat.asli&&!confirm('Catatan belum disimpan. Tutup saja?'))return;cat=null;req++;$('dg').close()};
 $('dx').onclick=tutup;$('dg').onclick=e=>{if(e.target===$('dg'))tutup()};$('dg').oncancel=e=>{e.preventDefault();tutup()};
 // ---- menu ----
-const HL={ringkasan:'Ringkasan',data:'Semua Data',pasif:'Customer Pasif',customer:'Peringkat Customer',info:'Penjelasan',unggah:'Unggah Data'};
+const HL={ringkasan:'Ringkasan',data:'Semua Data',pasif:'Customer Pasif',customer:'Peringkat Customer',info:'Penjelasan',unggah:'Unggah Data',...(CRM.siap()?CRM.MENU:{})};
 function rute(){let h=location.hash.slice(1);if(!HL[h]||h==='unggah'&&$('nu').hidden)h='ringkasan';for(const k in HL)$('p-'+k).hidden=k!==h;$('ti').textContent=HL[h];document.querySelectorAll('nav a').forEach(a=>a.dataset.p===h?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
-  $('gf').hidden=h==='info'||h==='unggah';$('lty').hidden=h==='data';$('lyr').hidden=h==='pasif';if(h==='data'){muat(hal);infoAktif()}if(h==='pasif')pasif();scrollTo(0,0)}
+  const cr=CRM.siap()&&h in CRM.MENU;$('gf').hidden=cr||h==='info'||h==='unggah';cr?CRM.buka(h):CRM.lepas();$('lty').hidden=h==='data';$('lyr').hidden=h==='pasif';if(h==='data'){muat(hal);infoAktif()}if(h==='pasif')pasif();scrollTo(0,0)}
 $('sub').textContent='Order selesai sampai '+TG(AKHIR)+'. Data pribadi customer, jangan disebarkan.';
 document.querySelectorAll('.f select').forEach(e=>e.onchange=()=>{draw();hal=1;if(!$('p-data').hidden){buka1(1);infoAktif()}if(!$('p-pasif').hidden)pasif()});let qt;$('q').oninput=()=>{clearTimeout(qt);qt=setTimeout(()=>{lim[0]=lim[1]=30;tops()},200)};
 document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{lim[b.dataset.m]+=50;tops()});
